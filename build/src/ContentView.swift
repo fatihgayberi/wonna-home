@@ -101,7 +101,7 @@ struct BulbRow: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: task)
                     }
 
-                Text("\(bulb.ip) · \(bulb.isOn ? "On" : "Off")")
+                Text("\(bulb.ip) · \(bulb.kind.displayName) · \(bulb.isOn ? "On" : "Off")")
                     .font(.custom("Avenir", size: 12))
                     .foregroundColor(.white.opacity(0.6))
             }
@@ -286,7 +286,7 @@ struct QuickActionEditor: View {
                 } else {
                     ForEach(bulbs) { bulb in
                         VStack(alignment: .leading, spacing: 6) {
-                            Toggle(bulb.name.isEmpty ? bulb.ip : bulb.name, isOn: includedBinding(bulb))
+                            Toggle("\(bulb.name.isEmpty ? bulb.ip : bulb.name) (\(bulb.kind.displayName))", isOn: includedBinding(bulb))
 
                             if includedIPs.contains(bulb.ip) {
                                 HStack {
@@ -322,8 +322,10 @@ struct QuickActionEditor: View {
                         let turnsOn = perBulbOn[ip] ?? true
                         let color = perBulbColor[ip] ?? .white
                         let nsColor = NSColor(color).usingColorSpace(.deviceRGB) ?? NSColor(color)
+                        let kind = bulbs.first(where: { $0.ip == ip })?.kind ?? .wiz
                         return BulbSetting(
                             ip: ip,
+                            kind: kind,
                             turnsOn: turnsOn,
                             red: Int((nsColor.redComponent * 255).rounded()),
                             green: Int((nsColor.greenComponent * 255).rounded()),
@@ -378,29 +380,29 @@ struct ContentView: View {
         soundPlayer.play(bulb.isOn ? "off" : "on")
         DispatchQueue.global(qos: .userInitiated).async {
             if bulb.isOn {
-                viewModel.lightOff(ip: bulb.ip)
+                viewModel.lightOff(ip: bulb.ip, kind: bulb.kind)
             } else {
-                viewModel.lightOn(ip: bulb.ip)
+                viewModel.lightOn(ip: bulb.ip, kind: bulb.kind)
             }
         }
     }
 
     private func turnAllOn() {
         soundPlayer.play("on")
-        let ips = viewModel.bulbs.map { $0.ip }
+        let targets = viewModel.bulbs.map { ($0.ip, $0.kind) }
         DispatchQueue.global(qos: .userInitiated).async {
-            for ip in ips {
-                viewModel.lightOn(ip: ip)
+            for (ip, kind) in targets {
+                viewModel.lightOn(ip: ip, kind: kind)
             }
         }
     }
 
     private func turnAllOff() {
         soundPlayer.play("off")
-        let ips = viewModel.bulbs.map { $0.ip }
+        let targets = viewModel.bulbs.map { ($0.ip, $0.kind) }
         DispatchQueue.global(qos: .userInitiated).async {
-            for ip in ips {
-                viewModel.lightOff(ip: ip)
+            for (ip, kind) in targets {
+                viewModel.lightOff(ip: ip, kind: kind)
             }
         }
     }
@@ -423,13 +425,13 @@ struct ContentView: View {
         let green = Int((nsColor.greenComponent * 255).rounded())
         let blue = Int((nsColor.blueComponent * 255).rounded())
         DispatchQueue.global(qos: .userInitiated).async {
-            viewModel.setColor(ip: bulb.ip, red: red, green: green, blue: blue)
+            viewModel.setColor(ip: bulb.ip, kind: bulb.kind, red: red, green: green, blue: blue)
         }
     }
 
     private func changeBrightness(_ bulb: Bulb, _ percent: Int) {
         DispatchQueue.global(qos: .userInitiated).async {
-            viewModel.setBrightness(ip: bulb.ip, percent: percent)
+            viewModel.setBrightness(ip: bulb.ip, kind: bulb.kind, percent: percent)
         }
     }
 
