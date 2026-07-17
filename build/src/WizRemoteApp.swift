@@ -25,7 +25,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 let size = NSSize(width: 600, height: 450)
                 window.setContentSize(size)
                 window.center()
-                window.title = "Smart Remote App"
+                window.title = "Wonna Home"
                 window.styleMask.insert(.resizable) // Optional — remove to lock size
             }
         }

@@ -1,20 +1,88 @@
-**Wiz Remote App**
+# Wonna Home
 
-Wiz Remote App is my first SwiftUI application that lets you easily control a Wiz smart bulb straight from your Mac. It works by scanning through your local network to find the bulb’s IP address using UDP and sends commands directly to control the bulb.
+Wonna Home, yerel Wi-Fi ağındaki akıllı ampulleri bulup kontrol eden native bir macOS (SwiftUI) uygulamasıdır — bulut yok, hesap yok, internet gerekmiyor. Şu anda **Wiz** ve **Yeelight** ampullerini aynı arayüzden birlikte destekliyor.
 
-When you turn the bulb on, it automatically sets to a warm white color that creates a cozy atmosphere.
+Uygulama, sadece Wiz ampulleri destekleyen bir başlangıç noktasından ([AdityaBhadang/WizRemoteApp](https://github.com/AdityaBhadang/WizRemoteApp)'tan esinlenerek/temel alınarak) yola çıktı ve genel bir yerel akıllı aydınlatma kontrolcüsüne dönüştü.
 
-**How It Works**
+## Özellikler
 
-The app scans your Wi-Fi network to locate your bulb’s IP address by sending UDP packets. Once it finds the bulb, it communicates directly over the local network to control power and lighting.
+- Ağdaki her Wiz ve Yeelight ampulünü otomatik buluyor — elle IP girmeye gerek yok.
+- Ampul başına kontrol: aç/kapat, RGB renk (renk çarkı veya elle hex kod girişi), parlaklık (0–100%).
+- Her ampule özel isim verilebiliyor, yeniden başlatmalarda kalıcı.
+- Tüm ağ için tek tuşla "Tümünü Aç" / "Tümünü Kapat".
+- **Hızlı Eylemler**: her ampul için ayrı ayrı aç/kapat + renk durumu belirleyip isimlendirilmiş bir kısayol olarak kaydetme (tek eylemde Wiz ve Yeelight ampullerini karıştırabilirsin), sonra tek tıkla çalıştırma. Sonradan düzenlenebilir ve silinebilir.
+- Bulunan ampulleri açılışlar arasında hatırlıyor (normal açılışta taramayı atlıyor; yenile butonu yeni/taşınmış ampuller için tam taramayı zorluyor).
+- Her şey yerel ağ üzerinden çalışıyor — uygulama hiçbir bulut servisiyle konuşmuyor.
 
-**Features**
+## Proje yapısı
 
-	•	Designed specifically for Wiz bulbs on Mac.
-	•	No reliance on cloud services — everything stays local.
-	•	Fast and responsive control.
-	•	Made to fill the gap for Mac users who want simple, reliable bulb control.
+```
+WizRemote/
+  WizRemoteApp.swift     Uygulama giriş noktası, pencere kurulumu
+  ContentView.swift       Tüm SwiftUI görünümleri (ampul listesi, renk/parlaklık kontrolleri, Hızlı Eylemler arayüzü)
+  BulbService.swift       Ampul modeli, kalıcılık (UserDefaults), tarama orkestrasyonu
+                           ve Wiz protokolü uygulaması
+  YeelightService.swift   Yeelight LAN Control protokolünün native soket uygulaması
+                           (keşif + cihaz komutları)
+```
 
-Just a heads up, if the app doesn’t open right away, you might need to go to the settings, security, and allow apps from trusted developers. Also, the app needs your permission to scan the local network when you first open it.
+## Her protokol nasıl çalışıyor
 
- [Wiz Remote App](https://github.com/user-attachments/files/20357546/Wiz.Remote.App.app.zip)
+### Wiz
+
+Wiz ampulleri **UDP 38899 portu** üzerinden basit bir JSON-RPC benzeri protokol konuşuyor. Wiz için standart bir keşif mekanizması olmadığından, uygulama **`/24` subnet'ini baştan sona deniyor** (`192.168.1.2`–`192.168.1.254`, `OperationQueue` ile en fazla 32 eşzamanlı deneme sınırlı olacak şekilde) — her adrese bir `getProp` isteği gönderip hangilerinin cevap verdiğine bakıyor.
+
+Gönderilen örnek komutlar (`nc -u` üzerinden — çünkü bu, Yeelight için eklenen native soket katmanından önce yazıldı):
+
+```json
+{"id":1,"method":"getProp","params":["power"]}                                  // keşif denemesi
+{"id":1,"method":"setPilot","params":{"sceneId":11,"dimming":100}}              // açma (sıcak beyaz)
+{"id":1,"method":"setPilot","params":{"r":255,"g":0,"b":0,"dimming":100}}       // açma + renk
+{"id":1,"method":"setState","params":{"state":false}}                          // kapama
+{"id":1,"method":"setPilot","params":{"dimming":50}}                            // sadece parlaklık
+```
+
+**Bilinen sınırlama:** subnet `192.168.1.x` olarak sabitlenmiş. Router'ın farklı bir aralıkta IP dağıtması durumunda (ör. `192.168.0.x`, `10.0.0.x`) tarama hiçbir şey bulamaz — bunu desteklemek için Mac'in kendi IP'sinin/subnet'inin tarama sırasında dinamik olarak okunması gerekir.
+
+### Yeelight
+
+Yeelight ampullerinin önce Yeelight/Mi Home uygulamasında **elle "LAN Kontrolü" açılması** gerekiyor (Ayarlar → Ağ → LAN Kontrolü) — varsayılan olarak kapalı, açılmadan hiçbir komuta cevap vermiyor.
+
+Açıldıktan sonra kontrol, `YeelightService.swift` içinde ham POSIX soketleriyle uygulanan iki kanal üzerinden yürüyor (shell/`nc` kullanılmıyor — bu, yaklaşımı sağlam kılan şey: non-blocking `connect()` + `poll()` ile güvenilir bağlantı zaman aşımı, ve keşifte birden fazla cevabı güvenilir şekilde yakalama):
+
+1. **Keşif — SSDP multicast.** `239.255.255.250:1982` adresine tek bir `M-SEARCH` UDP paketi gönderiliyor; ağdaki her Yeelight ampulü kendi IP'si ve kontrol portuyla doğrudan cevap veriyor (`Location: yeelight://ip:port` başlığından ayrıştırılıyor). Bu, Yeelight'ın kendi uygulamalarının kullandığı aynı mekanizma — Yeelight ampullerinin neredeyse anında bulunurken Wiz'in tüm subnet'i taramaya ihtiyaç duymasının sebebi de bu.
+2. **Kontrol — 55443 portunda TCP JSON-RPC.** Her komut kısa ömürlü bir TCP bağlantısı açıyor, `\r\n` ile sonlanan tek bir JSON satırı gönderiyor ve bağlantıyı kapatıyor.
+
+Örnek komutlar:
+
+```json
+{"id":1,"method":"set_power","params":["on","smooth",500]}
+{"id":1,"method":"set_power","params":["off","smooth",500]}
+{"id":1,"method":"set_rgb","params":[16711680,"smooth",500]}    // 0xRRGGBB'nin ondalık tam sayı hali
+{"id":1,"method":"set_bright","params":[50,"smooth",500]}
+```
+
+Native soket yaklaşımı (daha önce denenen `nc` tabanlı yönteme kıyasla), çalıştığı doğrulanmış native bir macOS Yeelight kontrolcüsü olan [xs0521/EasyYeelight](https://github.com/xs0521/EasyYeelight)'ın incelenmesine dayanıyor — yukarıdaki tam protokolü/metod isimlerini doğruladı ve Yeelight ampullerini bulmanın doğru yolunun IP taraması değil, gerçek bir keşif protokolü (SSDP) olduğunu netleştirdi.
+
+## Kalıcılık
+
+Her şey `UserDefaults` içinde saklanıyor (harici veritabanı yok):
+
+- Ampul ismi, son renk, son parlaklık — IP adresine göre anahtarlanmış.
+- Son bilinen ampul listesi (IP + tür), böylece uygulama her seferinde yeniden taramak yerine açılışta anında yükleyebiliyor.
+- Hızlı Eylemler, JSON kodlanmış `QuickAction` kayıtları olarak.
+
+Durum, sabit bir cihaz kimliği (MAC adresi) yerine IP adresine göre anahtarlandığından, router'ın DHCP ile farklı bir IP verdiği bir ampul "yeni" olarak görünecek ve yeniden isimlendirilmesi/ayarlanması gerekecektir — bu bilinen bir basitleştirme, hata değil.
+
+## Referanslar
+
+- [AdityaBhadang/WizRemoteApp](https://github.com/AdityaBhadang/WizRemoteApp) — bu projenin yola çıktığı orijinal, sadece Wiz destekleyen uygulama.
+- [xs0521/EasyYeelight](https://github.com/xs0521/EasyYeelight) — Yeelight protokolünü ve native soket yaklaşımını doğru yapmak için kullanılan referans uygulama. İleride eklenecek özellikler için tekrar incelemeye değer (bu uygulamada flow efektleri, müzik senkronu, renk sıcaklığı gibi Wonna Home'da henüz olmayan özellikler var).
+
+## Çalıştırma
+
+Bu depoda `.xcodeproj` yok (bu projenin geliştirildiği bazı ortamlarda Xcode kurulu değildi). Derlemek için:
+
+1. Xcode'da yeni bir macOS App projesi oluştur (SwiftUI, Swift), `WizRemote/` içindeki dört `.swift` dosyasını, `on.wav`/`off.wav` dosyalarını ve `Assets.xcassets`'i ekle.
+2. Signing & Capabilities'te **App Sandbox'ı kapat** — uygulama Wiz protokolü için `nc` çalıştırması, Yeelight için de ham soket açması gerekiyor, ikisine de sandbox izin vermiyor.
+3. Derle ve çalıştır. İlk açılışta çıkan yerel ağ izni isteğini onayla.

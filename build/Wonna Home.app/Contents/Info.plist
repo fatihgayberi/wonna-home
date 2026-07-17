@@ -7,9 +7,9 @@
     <key>CFBundleIdentifier</key>
     <string>com.gayberi.wizremote</string>
     <key>CFBundleName</key>
-    <string>WizRemote</string>
+    <string>Wonna Home</string>
     <key>CFBundleDisplayName</key>
-    <string>Wiz Remote</string>
+    <string>Wonna Home</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -23,6 +23,6 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Wiz Remote needs local network access to find and control your Wiz smart bulbs.</string>
+    <string>Wonna Home needs local network access to find and control your smart bulbs.</string>
 </dict>
 </plist>

@@ -448,7 +448,7 @@ struct ContentView: View {
                 Spacer().frame(height: 40)
 
                 HStack {
-                    Text("Wiz Remote")
+                    Text("Wonna Home")
                         .font(.custom("Avenir-Heavy", size: 32))
                         .foregroundColor(.white)
 
