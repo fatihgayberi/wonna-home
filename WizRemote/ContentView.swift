@@ -366,11 +366,168 @@ enum QuickActionEditorMode: Identifiable {
     }
 }
 
+struct VacuumRow: View {
+    let vacuum: VacuumDevice
+    let onRefresh: () -> Void
+    let onStart: () -> Void
+    let onStop: () -> Void
+    let onHome: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(vacuum.name)
+                        .font(.custom("Avenir-Heavy", size: 15))
+                        .foregroundColor(.white)
+                    HStack(spacing: 4) {
+                        Text(vacuum.ip)
+                        Text("·")
+                        Text(vacuum.stateDescription)
+                        if let battery = vacuum.battery {
+                            Text("· 🔋\(battery)%")
+                        }
+                    }
+                    .font(.custom("Avenir", size: 12))
+                    .foregroundColor(.white.opacity(0.6))
+                }
+
+                Spacer()
+
+                Circle()
+                    .fill(vacuum.isOnline ? Color.green : Color.red)
+                    .frame(width: 10, height: 10)
+
+                Button(action: onRefresh) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(.white)
+                        .padding(8)
+                        .background(Color.white.opacity(0.1))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(PlainButtonStyle())
+                .padding(.leading, 8)
+            }
+
+            HStack(spacing: 10) {
+                Button(action: onStart) {
+                    Label("Başlat", systemImage: "play.fill")
+                        .font(.custom("Avenir-Heavy", size: 13))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                        .background(Color.green)
+                        .foregroundColor(.white)
+                        .cornerRadius(17)
+                }
+                .buttonStyle(PlainButtonStyle())
+
+                Button(action: onStop) {
+                    Label("Durdur", systemImage: "pause.fill")
+                        .font(.custom("Avenir-Heavy", size: 13))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                        .background(Color.orange)
+                        .foregroundColor(.white)
+                        .cornerRadius(17)
+                }
+                .buttonStyle(PlainButtonStyle())
+
+                Button(action: onHome) {
+                    Label("Şarja Git", systemImage: "bolt.fill")
+                        .font(.custom("Avenir-Heavy", size: 13))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                        .background(Color.blue)
+                        .foregroundColor(.white)
+                        .cornerRadius(17)
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color.white.opacity(0.08))
+        .cornerRadius(14)
+        .contextMenu {
+            Button("Sil", role: .destructive, action: onDelete)
+        }
+    }
+}
+
+struct VacuumAddForm: View {
+    let isConnecting: Bool
+    let onSubmit: (String, String, String) -> Void
+
+    @State private var name: String = ""
+    @State private var ip: String = ""
+    @State private var token: String = ""
+
+    private var canSubmit: Bool {
+        !isConnecting
+            && !ip.trimmingCharacters(in: .whitespaces).isEmpty
+            && token.trimmingCharacters(in: .whitespaces).count == 32
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Süpürge Ekle")
+                .font(.custom("Avenir-Heavy", size: 14))
+                .foregroundColor(.white.opacity(0.8))
+
+            TextField("İsim (ör. Süpürge)", text: $name)
+                .textFieldStyle(.roundedBorder)
+
+            TextField("IP adresi (ör. 192.168.1.124)", text: $ip)
+                .textFieldStyle(.roundedBorder)
+
+            SecureField("Token (32 haneli hex)", text: $token)
+                .textFieldStyle(.roundedBorder)
+
+            Button(action: { onSubmit(ip, token, name) }) {
+                HStack(spacing: 8) {
+                    if isConnecting {
+                        ProgressView()
+                            .scaleEffect(0.7)
+                    }
+                    Text(isConnecting ? "Bağlanılıyor..." : "Bağlan")
+                }
+                .font(.custom("Avenir-Heavy", size: 14))
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+                .background(Color.white)
+                .foregroundColor(.black)
+                .cornerRadius(19)
+            }
+            .buttonStyle(PlainButtonStyle())
+            .disabled(!canSubmit)
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.08))
+        .cornerRadius(14)
+    }
+}
+
+enum AppTab: CaseIterable {
+    case light
+    case vacuum
+
+    var title: String {
+        switch self {
+        case .light: return "Light"
+        case .vacuum: return "Vacuum"
+        }
+    }
+}
+
 struct ContentView: View {
     @Environment(\.colorScheme) var colorScheme
     @StateObject private var viewModel: BulbService
     @StateObject private var soundPlayer = SoundPlayer()
+    @StateObject private var vacuumService = VacuumService()
     @State private var editorMode: QuickActionEditorMode?
+    @State private var selectedTab: AppTab = .light
 
     init() {
         _viewModel = StateObject(wrappedValue: BulbService())
@@ -469,6 +626,26 @@ struct ContentView: View {
                     .buttonStyle(PlainButtonStyle())
                 }
 
+                HStack(spacing: 4) {
+                    ForEach(AppTab.allCases, id: \.self) { tab in
+                        Button(action: { selectedTab = tab }) {
+                            Text(tab.title)
+                                .font(.custom("Avenir-Heavy", size: 14))
+                                .foregroundColor(selectedTab == tab ? .black : .white)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 34)
+                                .background(selectedTab == tab ? Color.white : Color.clear)
+                                .cornerRadius(17)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                }
+                .padding(4)
+                .background(Color.white.opacity(0.08))
+                .cornerRadius(21)
+                .padding(.top, 16)
+
+                if selectedTab == .light {
                 HStack(spacing: 6) {
                     if !viewModel.statusMessage.isEmpty {
                         Image(systemName: viewModel.bulbs.isEmpty ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
@@ -560,6 +737,37 @@ struct ContentView: View {
                     }
                 }
                 .padding(.top, 18)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 14) {
+                            if !vacuumService.vacuums.isEmpty {
+                                VStack(spacing: 10) {
+                                    ForEach(vacuumService.vacuums) { vacuum in
+                                        VacuumRow(
+                                            vacuum: vacuum,
+                                            onRefresh: { vacuumService.refreshStatus(vacuum) },
+                                            onStart: { vacuumService.startCleaning(vacuum) },
+                                            onStop: { vacuumService.stopCleaning(vacuum) },
+                                            onHome: { vacuumService.returnHome(vacuum) },
+                                            onDelete: { vacuumService.removeVacuum(ip: vacuum.ip) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            VacuumAddForm(isConnecting: vacuumService.isConnecting) { ip, token, name in
+                                vacuumService.addOrTestVacuum(ip: ip, token: token, name: name)
+                            }
+
+                            if !vacuumService.statusMessage.isEmpty {
+                                Text(vacuumService.statusMessage)
+                                    .font(.custom("Avenir", size: 12))
+                                    .foregroundColor(.white.opacity(0.7))
+                            }
+                        }
+                        .padding(.top, 10)
+                    }
+                }
             }
             .padding(.horizontal, 30)
             .padding(.bottom, 20)
