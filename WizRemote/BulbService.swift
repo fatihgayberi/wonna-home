@@ -32,6 +32,7 @@ class BulbService: ObservableObject {
 
     private let defaults = UserDefaults.standard
     private let quickActionsKey = "quickActions"
+    private let knownBulbsKey = "knownBulbs"
     // Serializes outgoing bulb commands so rapid updates (e.g. dragging the brightness slider)
     // reach the bulb in the order they were issued, instead of racing on the concurrent queue.
     private let commandQueue = DispatchQueue(label: "com.wizremote.commandQueue")
@@ -210,6 +211,31 @@ class BulbService: ObservableObject {
         }
     }
 
+    // Load previously found bulbs instantly, skipping the subnet scan entirely.
+    // Falls back to a full scan only if we've never found anything before.
+    func loadSavedBulbsOrScan() {
+        if !loadKnownBulbs() {
+            connectBulb()
+        }
+    }
+
+    private func loadKnownBulbs() -> Bool {
+        guard let ips = defaults.stringArray(forKey: knownBulbsKey), !ips.isEmpty else {
+            return false
+        }
+        bulbs = ips.map { ip in
+            Bulb(ip: ip, color: savedColor(for: ip), name: savedName(for: ip), brightness: savedBrightness(for: ip))
+        }
+        bulbs.sort { $0.ip < $1.ip }
+        statusMessage = "\(bulbs.count) bulb(s) loaded 💾"
+        return true
+    }
+
+    private func saveKnownBulbs() {
+        let ips = bulbs.map { $0.ip }
+        defaults.set(ips, forKey: knownBulbsKey)
+    }
+
     // Connect to all bulbs by scanning the local subnet
     func connectBulb() {
         statusMessage = "Scanning for bulbs on Wi-Fi... 🔍"
@@ -222,11 +248,17 @@ class BulbService: ObservableObject {
         let lock = NSLock()
         var foundCount = 0
 
+        // OperationQueue bounds how many probes run at once without blocking raw GCD
+        // worker threads (unlike a semaphore inside .async blocks, which can starve
+        // some tasks entirely under a concurrent queue).
+        let scanQueue = OperationQueue()
+        scanQueue.maxConcurrentOperationCount = 32
+
         for i in range {
             let ip = "\(base).\(i)"
             group.enter()
 
-            DispatchQueue.global().async {
+            scanQueue.addOperation {
                 let testCommand = #"""
                 echo -n "{\"id\":1,\"method\":\"getProp\",\"params\":[\"power\"]}" | nc -u -w 1 \#(ip) 38899
                 """#
@@ -249,6 +281,7 @@ class BulbService: ObservableObject {
 
         group.notify(queue: .main) {
             self.isScanning = false
+            self.saveKnownBulbs()
             if foundCount > 0 {
                 self.statusMessage = "\(foundCount) bulb(s) found ✅"
             } else {

@@ -568,8 +568,8 @@ struct ContentView: View {
             }
         }
         .task {
-            print("Connecting bulb on view appear")
-            viewModel.connectBulb()
+            print("Loading bulbs on view appear")
+            viewModel.loadSavedBulbsOrScan()
         }
         .onChange(of: viewModel.statusMessage) {
             guard !viewModel.statusMessage.isEmpty else { return }
