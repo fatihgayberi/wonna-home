@@ -10,6 +10,43 @@ struct VacuumDevice: Identifiable, Codable, Equatable {
     var battery: Int?
     var stateCode: Int?
 
+    // Token is deliberately excluded from Codable — it lives in the Keychain,
+    // not in the UserDefaults-backed plist (which is plain text on disk).
+    enum CodingKeys: String, CodingKey {
+        case ip, name, model, isOnline, battery, stateCode
+    }
+
+    init(ip: String, token: String, name: String, model: String = "", isOnline: Bool = false, battery: Int? = nil, stateCode: Int? = nil) {
+        self.ip = ip
+        self.token = token
+        self.name = name
+        self.model = model
+        self.isOnline = isOnline
+        self.battery = battery
+        self.stateCode = stateCode
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        ip = try container.decode(String.self, forKey: .ip)
+        name = try container.decode(String.self, forKey: .name)
+        model = try container.decodeIfPresent(String.self, forKey: .model) ?? ""
+        isOnline = try container.decodeIfPresent(Bool.self, forKey: .isOnline) ?? false
+        battery = try container.decodeIfPresent(Int.self, forKey: .battery)
+        stateCode = try container.decodeIfPresent(Int.self, forKey: .stateCode)
+        token = "" // filled in from Keychain right after decoding, see VacuumService.init()
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(ip, forKey: .ip)
+        try container.encode(name, forKey: .name)
+        try container.encode(model, forKey: .model)
+        try container.encode(isOnline, forKey: .isOnline)
+        try container.encodeIfPresent(battery, forKey: .battery)
+        try container.encodeIfPresent(stateCode, forKey: .stateCode)
+    }
+
     // From the MIoT "state" property (siid 2, piid 1) on mijia.vacuum.v2 / g1vacuum devices.
     var stateDescription: String {
         switch stateCode {
@@ -24,6 +61,13 @@ struct VacuumDevice: Identifiable, Codable, Equatable {
     }
 }
 
+// Old on-disk shape (before tokens moved to the Keychain), used only to
+// migrate any already-saved token out of UserDefaults on first load.
+private struct LegacyVacuumRecord: Codable {
+    let ip: String
+    let token: String
+}
+
 class VacuumService: ObservableObject {
     @Published var vacuums: [VacuumDevice] = []
     @Published var statusMessage: String = ""
@@ -33,12 +77,32 @@ class VacuumService: ObservableObject {
     private let vacuumsKey = "vacuums"
 
     init() {
-        guard let data = defaults.data(forKey: vacuumsKey),
-              let decoded = try? JSONDecoder().decode([VacuumDevice].self, from: data) else { return }
-        vacuums = decoded
+        guard let data = defaults.data(forKey: vacuumsKey) else { return }
+
+        // One-time migration: pull any token still embedded in the old
+        // UserDefaults blob into the Keychain, then rewrite the blob without it.
+        var migrated = false
+        if let legacy = try? JSONDecoder().decode([LegacyVacuumRecord].self, from: data) {
+            for record in legacy where !record.token.isEmpty && KeychainService.loadToken(for: record.ip) == nil {
+                KeychainService.saveToken(record.token, for: record.ip)
+                migrated = true
+            }
+        }
+
+        guard let decoded = try? JSONDecoder().decode([VacuumDevice].self, from: data) else { return }
+        vacuums = decoded.map { device in
+            var device = device
+            device.token = KeychainService.loadToken(for: device.ip) ?? ""
+            return device
+        }
+
+        if migrated { save() } // rewrite UserDefaults now that tokens live in the Keychain
     }
 
     private func save() {
+        for vacuum in vacuums where !vacuum.token.isEmpty {
+            KeychainService.saveToken(vacuum.token, for: vacuum.ip)
+        }
         if let data = try? JSONEncoder().encode(vacuums) {
             defaults.set(data, forKey: vacuumsKey)
         }
@@ -46,6 +110,7 @@ class VacuumService: ObservableObject {
 
     func removeVacuum(ip: String) {
         vacuums.removeAll { $0.ip == ip }
+        KeychainService.deleteToken(for: ip)
         save()
     }
 

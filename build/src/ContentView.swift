@@ -482,9 +482,18 @@ struct VacuumAddForm: View {
     @State private var ip: String = ""
     @State private var token: String = ""
 
+    private var isValidIPv4: Bool {
+        let parts = ip.trimmingCharacters(in: .whitespaces).split(separator: ".")
+        guard parts.count == 4 else { return false }
+        return parts.allSatisfy { part in
+            guard let value = Int(part) else { return false }
+            return value >= 0 && value <= 255
+        }
+    }
+
     private var canSubmit: Bool {
         !isConnecting
-            && !ip.trimmingCharacters(in: .whitespaces).isEmpty
+            && isValidIPv4
             && token.trimmingCharacters(in: .whitespaces).count == 32
     }
 
