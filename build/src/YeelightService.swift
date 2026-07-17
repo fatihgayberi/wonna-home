@@ -13,7 +13,7 @@ enum YeelightService {
 
     // MARK: - Discovery (SSDP multicast M-SEARCH)
 
-    static func discover(timeout: TimeInterval = 3.0) -> [(ip: String, port: Int)] {
+    static func discover(timeout: TimeInterval = 3.0) -> [(ip: String, port: Int, isOn: Bool?)] {
         let sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         guard sock >= 0 else { return [] }
         defer { close(sock) }
@@ -53,7 +53,7 @@ enum YeelightService {
             }
         }
 
-        var results: [(ip: String, port: Int)] = []
+        var results: [(ip: String, port: Int, isOn: Bool?)] = []
         var buffer = [UInt8](repeating: 0, count: 2048)
         let deadline = Date().addingTimeInterval(timeout)
 
@@ -62,7 +62,7 @@ enum YeelightService {
             guard n > 0 else { continue } // timeout on this call; keep polling until deadline
 
             let response = String(decoding: buffer[0..<n], as: UTF8.self)
-            if let device = parseLocation(from: response), !results.contains(where: { $0.ip == device.ip }) {
+            if let device = parseDevice(from: response), !results.contains(where: { $0.ip == device.ip }) {
                 results.append(device)
             }
         }
@@ -70,14 +70,45 @@ enum YeelightService {
         return results
     }
 
-    private static func parseLocation(from response: String) -> (ip: String, port: Int)? {
+    // Each SSDP reply already includes the bulb's current power state in its
+    // headers, so we can populate initial on/off state for free during discovery.
+    private static func parseDevice(from response: String) -> (ip: String, port: Int, isOn: Bool?)? {
+        var ip: String?
+        var port: Int?
+        var isOn: Bool?
+
         for rawLine in response.components(separatedBy: "\r\n") {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
-            guard line.lowercased().hasPrefix("location:"), let range = line.range(of: "yeelight://") else { continue }
-            let hostPort = line[range.upperBound...]
-            let parts = hostPort.split(separator: ":")
-            guard parts.count == 2, let port = Int(parts[1]) else { continue }
-            return (String(parts[0]), port)
+            if line.lowercased().hasPrefix("location:"), let range = line.range(of: "yeelight://") {
+                let hostPort = line[range.upperBound...]
+                let parts = hostPort.split(separator: ":")
+                if parts.count == 2, let parsedPort = Int(parts[1]) {
+                    ip = String(parts[0])
+                    port = parsedPort
+                }
+            } else if line.lowercased().hasPrefix("power:") {
+                let value = line.split(separator: ":", maxSplits: 1).last.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+                isOn = value.lowercased() == "on"
+            }
+        }
+
+        guard let ip, let port else { return nil }
+        return (ip, port, isOn)
+    }
+
+    // Live power query (used to correct state for cached/already-known bulbs,
+    // since discovery isn't re-run on every launch). This bulb's embedded Wi-Fi
+    // chip drops a meaningful fraction of fresh TCP connect attempts under quick
+    // retry — empirically, spacing attempts ~0.6s apart is much more reliable
+    // than firing them back-to-back.
+    static func getPower(ip: String, retries: Int = 4) -> Bool? {
+        for attempt in 0...retries {
+            if attempt > 0 { Thread.sleep(forTimeInterval: 0.6) }
+            let response = send(#"{"id":1,"method":"get_prop","params":["power"]}"#, to: ip, timeout: 2.0)
+            guard let range = response.range(of: "\"result\":[") else { continue }
+            let after = response[range.upperBound...]
+            if after.hasPrefix("\"on\"") { return true }
+            if after.hasPrefix("\"off\"") { return false }
         }
         return nil
     }

@@ -80,10 +80,12 @@ struct BulbRow: View {
     @State private var scale: CGFloat = 1.0
     @State private var selectedColor: Color = .white
     @State private var colorDebounceTask: DispatchWorkItem?
+    @State private var isSyncingColor = false
     @State private var editedName: String = ""
     @State private var nameDebounceTask: DispatchWorkItem?
     @State private var brightness: Double = 100
     @State private var brightnessDebounceTask: DispatchWorkItem?
+    @State private var isSyncingBrightness = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -114,8 +116,15 @@ struct BulbRow: View {
             ColorPicker("", selection: $selectedColor, supportsOpacity: false)
                 .labelsHidden()
                 .frame(width: 28)
-                .onAppear { selectedColor = bulb.color }
+                .onAppear {
+                    isSyncingColor = true
+                    selectedColor = bulb.color
+                }
                 .onChange(of: selectedColor) { _, newColor in
+                    if isSyncingColor {
+                        isSyncingColor = false
+                        return
+                    }
                     colorDebounceTask?.cancel()
                     let task = DispatchWorkItem { onColorChange(bulb, newColor) }
                     colorDebounceTask = task
@@ -149,8 +158,15 @@ struct BulbRow: View {
                 .foregroundColor(.white.opacity(0.5))
 
             Slider(value: $brightness, in: 1...100, step: 1)
-                .onAppear { brightness = Double(bulb.brightness) }
+                .onAppear {
+                    isSyncingBrightness = true
+                    brightness = Double(bulb.brightness)
+                }
                 .onChange(of: brightness) { _, newValue in
+                    if isSyncingBrightness {
+                        isSyncingBrightness = false
+                        return
+                    }
                     brightnessDebounceTask?.cancel()
                     let task = DispatchWorkItem { onBrightnessChange(bulb, Int(newValue)) }
                     brightnessDebounceTask = task
@@ -458,8 +474,10 @@ struct VacuumRow: View {
 
 struct VacuumAddForm: View {
     let isConnecting: Bool
+    let statusMessage: String
     let onSubmit: (String, String, String) -> Void
 
+    @Environment(\.dismiss) private var dismiss
     @State private var name: String = ""
     @State private var ip: String = ""
     @State private var token: String = ""
@@ -471,10 +489,9 @@ struct VacuumAddForm: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 16) {
             Text("Süpürge Ekle")
-                .font(.custom("Avenir-Heavy", size: 14))
-                .foregroundColor(.white.opacity(0.8))
+                .font(.custom("Avenir-Heavy", size: 18))
 
             TextField("İsim (ör. Süpürge)", text: $name)
                 .textFieldStyle(.roundedBorder)
@@ -485,27 +502,29 @@ struct VacuumAddForm: View {
             SecureField("Token (32 haneli hex)", text: $token)
                 .textFieldStyle(.roundedBorder)
 
-            Button(action: { onSubmit(ip, token, name) }) {
-                HStack(spacing: 8) {
-                    if isConnecting {
-                        ProgressView()
-                            .scaleEffect(0.7)
-                    }
-                    Text(isConnecting ? "Bağlanılıyor..." : "Bağlan")
-                }
-                .font(.custom("Avenir-Heavy", size: 14))
-                .frame(maxWidth: .infinity)
-                .frame(height: 38)
-                .background(Color.white)
-                .foregroundColor(.black)
-                .cornerRadius(19)
+            if !statusMessage.isEmpty {
+                Text(statusMessage)
+                    .font(.custom("Avenir", size: 12))
+                    .foregroundColor(.secondary)
             }
-            .buttonStyle(PlainButtonStyle())
-            .disabled(!canSubmit)
+
+            HStack {
+                Spacer()
+                Button("İptal") { dismiss() }
+                Button(action: { onSubmit(ip, token, name) }) {
+                    HStack(spacing: 6) {
+                        if isConnecting {
+                            ProgressView().scaleEffect(0.6)
+                        }
+                        Text(isConnecting ? "Bağlanılıyor..." : "Bağlan")
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canSubmit)
+            }
         }
-        .padding(16)
-        .background(Color.white.opacity(0.08))
-        .cornerRadius(14)
+        .padding(20)
+        .frame(width: 320)
     }
 }
 
@@ -528,6 +547,7 @@ struct ContentView: View {
     @StateObject private var vacuumService = VacuumService()
     @State private var editorMode: QuickActionEditorMode?
     @State private var selectedTab: AppTab = .light
+    @State private var showingAddVacuum = false
 
     init() {
         _viewModel = StateObject(wrappedValue: BulbService())
@@ -636,6 +656,7 @@ struct ContentView: View {
                                 .frame(height: 34)
                                 .background(selectedTab == tab ? Color.white : Color.clear)
                                 .cornerRadius(17)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(PlainButtonStyle())
                     }
@@ -738,9 +759,29 @@ struct ContentView: View {
                 }
                 .padding(.top, 18)
                 } else {
-                    ScrollView {
-                        VStack(spacing: 14) {
-                            if !vacuumService.vacuums.isEmpty {
+                    HStack {
+                        Text("Süpürgeler")
+                            .font(.custom("Avenir-Heavy", size: 14))
+                            .foregroundColor(.white.opacity(0.8))
+                        Spacer()
+                        Button(action: { showingAddVacuum = true }) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 18))
+                                .foregroundColor(.white)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                    .padding(.top, 4)
+
+                    if vacuumService.vacuums.isEmpty {
+                        Spacer()
+                        Text("Henüz süpürge yok. + ile ekle.")
+                            .font(.custom("Avenir", size: 15))
+                            .foregroundColor(.white.opacity(0.7))
+                        Spacer()
+                    } else {
+                        ScrollView {
+                            VStack(spacing: 14) {
                                 VStack(spacing: 10) {
                                     ForEach(vacuumService.vacuums) { vacuum in
                                         VacuumRow(
@@ -753,19 +794,15 @@ struct ContentView: View {
                                         )
                                     }
                                 }
-                            }
 
-                            VacuumAddForm(isConnecting: vacuumService.isConnecting) { ip, token, name in
-                                vacuumService.addOrTestVacuum(ip: ip, token: token, name: name)
+                                if !vacuumService.statusMessage.isEmpty {
+                                    Text(vacuumService.statusMessage)
+                                        .font(.custom("Avenir", size: 12))
+                                        .foregroundColor(.white.opacity(0.7))
+                                }
                             }
-
-                            if !vacuumService.statusMessage.isEmpty {
-                                Text(vacuumService.statusMessage)
-                                    .font(.custom("Avenir", size: 12))
-                                    .foregroundColor(.white.opacity(0.7))
-                            }
+                            .padding(.top, 10)
                         }
-                        .padding(.top, 10)
                     }
                 }
             }
@@ -775,6 +812,11 @@ struct ContentView: View {
         .sheet(item: $editorMode) { mode in
             QuickActionEditor(bulbs: viewModel.bulbs, existing: mode.existingAction) { action in
                 viewModel.updateQuickAction(action)
+            }
+        }
+        .sheet(isPresented: $showingAddVacuum) {
+            VacuumAddForm(isConnecting: vacuumService.isConnecting, statusMessage: vacuumService.statusMessage) { ip, token, name in
+                vacuumService.addOrTestVacuum(ip: ip, token: token, name: name)
             }
         }
         .task {

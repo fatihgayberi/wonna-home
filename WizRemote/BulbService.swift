@@ -255,11 +255,65 @@ class BulbService: ObservableObject {
         }
     }
 
+    private var stateRefreshTimer: Timer?
+
     // Load previously found bulbs instantly, skipping the subnet scan entirely.
     // Falls back to a full scan only if we've never found anything before.
     func loadSavedBulbsOrScan() {
-        if !loadKnownBulbs() {
+        if loadKnownBulbs() {
+            refreshBulbStates()
+        } else {
             connectBulb()
+        }
+        startPeriodicStateRefresh()
+    }
+
+    // Some bulbs (seen on at least one Yeelight unit) are flaky over TCP and
+    // won't reliably answer within a single launch-time attempt window, no
+    // matter how many quick retries we throw at it. Rather than chase a
+    // reliable one-shot check, keep periodically re-checking in the background
+    // for as long as the app is open, so the toggle self-corrects whenever the
+    // device finally responds — no manual refresh needed.
+    private func startPeriodicStateRefresh() {
+        stateRefreshTimer?.invalidate()
+        stateRefreshTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            self?.refreshBulbStates()
+        }
+    }
+
+    // Quick, targeted on/off check against just the already-known bulb IPs
+    // (not a full subnet scan) so the toggle button reflects reality even
+    // when we skipped rediscovery on launch.
+    //
+    // Wiz bulbs are checked with a direct per-IP UDP query (reliable in testing).
+    // Yeelight bulbs are checked via the SAME SSDP discovery probe the full scan
+    // uses — NOT a fresh TCP connection. Empirically, this specific Yeelight
+    // hardware answers SSDP multicast far more reliably than a fresh TCP
+    // get_prop connection (which drops a large fraction of attempts even with
+    // retries) — the "yenile" button was correcting state reliably because it
+    // takes the SSDP path; the old TCP-based check here didn't.
+    func refreshBulbStates() {
+        let wizBulbs = bulbs.filter { $0.kind == .wiz }
+        let yeelightBulbs = bulbs.filter { $0.kind == .yeelight }
+
+        for bulb in wizBulbs {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let testCommand = #"""
+                echo -n "{\"id\":1,\"method\":\"getPilot\",\"params\":{}}" | nc -u -w 1 \#(bulb.ip) 38899
+                """#
+                let response = self.runShellCommand(testCommand)
+                guard response.contains("\"result\"") else { return }
+                self.setBulbState(ip: bulb.ip, isOn: response.contains("\"state\":true"))
+            }
+        }
+
+        guard !yeelightBulbs.isEmpty else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let found = YeelightService.discover()
+            for bulb in yeelightBulbs {
+                guard let device = found.first(where: { $0.ip == bulb.ip }), let isOn = device.isOn else { continue }
+                self.setBulbState(ip: bulb.ip, isOn: isOn)
+            }
         }
     }
 
@@ -296,12 +350,12 @@ class BulbService: ObservableObject {
         var foundCount = 0
 
         // Only ever mutated from the main queue below, so no lock is needed.
-        func addFoundBulb(ip: String, kind: BulbKind) {
+        func addFoundBulb(ip: String, kind: BulbKind, isOn: Bool) {
             DispatchQueue.main.async {
                 guard !self.bulbs.contains(where: { $0.ip == ip }) else { return }
                 foundCount += 1
                 print("Found \(kind.displayName) bulb at IP: \(ip)")
-                self.bulbs.append(Bulb(ip: ip, color: self.savedColor(for: ip), name: self.savedName(for: ip), brightness: self.savedBrightness(for: ip), kind: kind))
+                self.bulbs.append(Bulb(ip: ip, isOn: isOn, color: self.savedColor(for: ip), name: self.savedName(for: ip), brightness: self.savedBrightness(for: ip), kind: kind))
                 self.bulbs.sort { $0.ip < $1.ip }
             }
         }
@@ -321,11 +375,12 @@ class BulbService: ObservableObject {
             scanQueue.addOperation {
                 defer { group.leave() }
                 let testCommand = #"""
-                echo -n "{\"id\":1,\"method\":\"getProp\",\"params\":[\"power\"]}" | nc -u -w 1 \#(ip) 38899
+                echo -n "{\"id\":1,\"method\":\"getPilot\",\"params\":{}}" | nc -u -w 1 \#(ip) 38899
                 """#
                 let response = self.runShellCommand(testCommand)
-                if response.contains("method") {
-                    addFoundBulb(ip: ip, kind: .wiz)
+                if response.contains("\"result\"") {
+                    let isOn = response.contains("\"state\":true")
+                    addFoundBulb(ip: ip, kind: .wiz, isOn: isOn)
                 }
             }
         }
@@ -336,7 +391,7 @@ class BulbService: ObservableObject {
             defer { group.leave() }
             let found = YeelightService.discover()
             for device in found {
-                addFoundBulb(ip: device.ip, kind: .yeelight)
+                addFoundBulb(ip: device.ip, kind: .yeelight, isOn: device.isOn ?? false)
             }
         }
 
