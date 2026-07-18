@@ -54,7 +54,7 @@ class BulbService: ObservableObject {
     private let knownBulbsKey = "knownBulbs"
     // Serializes outgoing bulb commands so rapid updates (e.g. dragging the brightness slider)
     // reach the bulb in the order they were issued, instead of racing on the concurrent queue.
-    private let commandQueue = DispatchQueue(label: "com.wizremote.commandQueue")
+    private let commandQueue = DispatchQueue(label: "com.wonnahome.commandQueue")
     private func nameKey(for ip: String) -> String { "bulbName_\(ip)" }
     private func colorKey(for ip: String) -> String { "bulbColor_\(ip)" }
     private func brightnessKey(for ip: String) -> String { "bulbBrightness_\(ip)" }

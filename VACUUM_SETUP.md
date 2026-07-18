@@ -74,7 +74,7 @@ MODEL:   mijia.vacuum.v2
 
 ## Adım 3 — miIO Protokolünü Native Swift ile Uygulama
 
-`WizRemote/MiioService.swift` dosyası, bu protokolü ham POSIX soketleriyle uyguluyor (Yeelight'ta olduğu gibi shell/`nc` kullanmadan). Protokolün özeti:
+`forMac/WonnaHome/MiioService.swift` dosyası, bu protokolü ham POSIX soketleriyle uyguluyor (Yeelight'ta olduğu gibi shell/`nc` kullanmadan). Protokolün özeti:
 
 ### Handshake
 - 32 baytlık bir "hello" paketi UDP 54321 portuna gönderiliyor: `21 31 00 20` + 28 bayt `0xFF`.

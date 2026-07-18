@@ -1,14 +1,7 @@
-//
-//  SmartRemoteApp.swift
-//  SmartRemoteApp
-//
-//  Created by Aditya Bhadang on 21/05/25.
-//
-
 import SwiftUI
 
 @main
-struct WizRemoteApp: App {
+struct WonnaHomeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {

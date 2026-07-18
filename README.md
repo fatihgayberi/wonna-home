@@ -17,13 +17,22 @@ Uygulama, sadece Wiz ampulleri destekleyen bir başlangıç noktasından ([Adity
 ## Proje yapısı
 
 ```
-WizRemote/
-  WizRemoteApp.swift     Uygulama giriş noktası, pencere kurulumu
-  ContentView.swift       Tüm SwiftUI görünümleri (ampul listesi, renk/parlaklık kontrolleri, Hızlı Eylemler arayüzü)
-  BulbService.swift       Ampul modeli, kalıcılık (UserDefaults), tarama orkestrasyonu
+forMac/                   macOS uygulaması (Wonna Home)
+  WonnaHome/
+    WonnaHomeApp.swift    Uygulama giriş noktası, pencere kurulumu
+    ContentView.swift     Tüm SwiftUI görünümleri (ampul listesi, süpürge sekmesi,
+                           renk/parlaklık kontrolleri, Hızlı Eylemler arayüzü)
+    BulbService.swift     Ampul modeli, kalıcılık (UserDefaults), tarama orkestrasyonu
                            ve Wiz protokolü uygulaması
-  YeelightService.swift   Yeelight LAN Control protokolünün native soket uygulaması
+    YeelightService.swift Yeelight LAN Control protokolünün native soket uygulaması
                            (keşif + cihaz komutları)
+    MiioService.swift     Xiaomi/Mijia miIO protokolünün native soket uygulaması
+                           (AES-128-CBC şifreli komutlar — bkz. VACUUM_SETUP.md)
+    VacuumService.swift   Süpürge modeli, kalıcılık, temizlik kontrolleri
+    KeychainService.swift Süpürge token'ının Keychain'de saklanması
+  build/                  Derlenmiş .app çıktısı
+
+forIphone/                iOS uygulaması (geliştirme aşamasında)
 ```
 
 ## Her protokol nasıl çalışıyor
@@ -83,6 +92,6 @@ Durum, sabit bir cihaz kimliği (MAC adresi) yerine IP adresine göre anahtarlan
 
 Bu depoda `.xcodeproj` yok (bu projenin geliştirildiği bazı ortamlarda Xcode kurulu değildi). Derlemek için:
 
-1. Xcode'da yeni bir macOS App projesi oluştur (SwiftUI, Swift), `WizRemote/` içindeki dört `.swift` dosyasını, `on.wav`/`off.wav` dosyalarını ve `Assets.xcassets`'i ekle.
-2. Signing & Capabilities'te **App Sandbox'ı kapat** — uygulama Wiz protokolü için `nc` çalıştırması, Yeelight için de ham soket açması gerekiyor, ikisine de sandbox izin vermiyor.
+1. Xcode'da yeni bir macOS App projesi oluştur (SwiftUI, Swift), `forMac/WonnaHome/` içindeki `.swift` dosyalarını, `on.wav`/`off.wav` dosyalarını ve `Assets.xcassets`'i ekle.
+2. Signing & Capabilities'te **App Sandbox'ı kapat** — uygulama Wiz protokolü için `nc` çalıştırması, Yeelight/Xiaomi için de ham soket açması gerekiyor, hiçbirine sandbox izin vermiyor.
 3. Derle ve çalıştır. İlk açılışta çıkan yerel ağ izni isteğini onayla.
