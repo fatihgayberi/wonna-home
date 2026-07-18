@@ -32,7 +32,22 @@ forMac/                   macOS uygulaması (Wonna Home)
     KeychainService.swift Süpürge token'ının Keychain'de saklanması
   build/                  Derlenmiş .app çıktısı
 
-forIphone/                iOS uygulaması (geliştirme aşamasında)
+forIphone/                iOS uygulaması (Wonna Home)
+  WonnaHome/
+    WonnaHomeApp.swift    Uygulama giriş noktası (sade — pencere yönetimi yok, tam ekran çalışıyor)
+    ContentView.swift     forMac ile aynı SwiftUI arayüzü, UIKit'e uyarlanmış
+                           (NSColor yerine UIColor, sabit sheet genişlikleri yerine
+                           presentationDetents, AVAudioSession kurulumu)
+    BulbService.swift     forMac ile aynı model/kalıcılık — Wiz komutları artık
+                           WizService üzerinden native soketle gönderiliyor (nc yok)
+    WizService.swift      Wiz protokolünün native UDP soket uygulaması (forMac'te
+                           bu iş `nc` shell komutuyla yapılıyor — Process/NSTask
+                           iOS'ta yok, o yüzden burada raw socket'e taşındı) +
+                           cihazın kendi Wi-Fi IP'sinden dinamik subnet tespiti
+    YeelightService.swift forMac'tekiyle birebir aynı (zaten platform bağımsız)
+    MiioService.swift     forMac'tekiyle birebir aynı (zaten platform bağımsız)
+    VacuumService.swift   forMac'tekiyle birebir aynı
+    KeychainService.swift forMac'tekiyle birebir aynı
 ```
 
 ## Her protokol nasıl çalışıyor
@@ -51,7 +66,7 @@ Gönderilen örnek komutlar (`nc -u` üzerinden — çünkü bu, Yeelight için 
 {"id":1,"method":"setPilot","params":{"dimming":50}}                            // sadece parlaklık
 ```
 
-**Bilinen sınırlama:** subnet `192.168.1.x` olarak sabitlenmiş. Router'ın farklı bir aralıkta IP dağıtması durumunda (ör. `192.168.0.x`, `10.0.0.x`) tarama hiçbir şey bulamaz — bunu desteklemek için Mac'in kendi IP'sinin/subnet'inin tarama sırasında dinamik olarak okunması gerekir.
+**Bilinen sınırlama (sadece forMac):** subnet `192.168.1.x` olarak sabitlenmiş. Router'ın farklı bir aralıkta IP dağıtması durumunda (ör. `192.168.0.x`, `10.0.0.x`) tarama hiçbir şey bulamaz. iOS tarafında (`forIphone/WonnaHome/WizService.swift`) bu sınırlama yok — telefon farklı ağlar arasında sık gezdiği için subnet, `getifaddrs` ile cihazın kendi Wi-Fi (`en0`) IP'sinden her taramada dinamik olarak okunuyor.
 
 ### Yeelight
 
@@ -88,10 +103,20 @@ Durum, sabit bir cihaz kimliği (MAC adresi) yerine IP adresine göre anahtarlan
 - [AdityaBhadang/WizRemoteApp](https://github.com/AdityaBhadang/WizRemoteApp) — bu projenin yola çıktığı orijinal, sadece Wiz destekleyen uygulama.
 - [xs0521/EasyYeelight](https://github.com/xs0521/EasyYeelight) — Yeelight protokolünü ve native soket yaklaşımını doğru yapmak için kullanılan referans uygulama. İleride eklenecek özellikler için tekrar incelemeye değer (bu uygulamada flow efektleri, müzik senkronu, renk sıcaklığı gibi Wonna Home'da henüz olmayan özellikler var).
 
-## Çalıştırma
+## Çalıştırma (macOS)
 
 Bu depoda `.xcodeproj` yok (bu projenin geliştirildiği bazı ortamlarda Xcode kurulu değildi). Derlemek için:
 
 1. Xcode'da yeni bir macOS App projesi oluştur (SwiftUI, Swift), `forMac/WonnaHome/` içindeki `.swift` dosyalarını, `on.wav`/`off.wav` dosyalarını ve `Assets.xcassets`'i ekle.
 2. Signing & Capabilities'te **App Sandbox'ı kapat** — uygulama Wiz protokolü için `nc` çalıştırması, Yeelight/Xiaomi için de ham soket açması gerekiyor, hiçbirine sandbox izin vermiyor.
 3. Derle ve çalıştır. İlk açılışta çıkan yerel ağ izni isteğini onayla.
+
+## Çalıştırma (iOS)
+
+`forIphone/`'da da `.xcodeproj` yok, aynı sebepten (bu ortamda tam Xcode/iOS SDK kurulu değil, sadece Command Line Tools var — bu yüzden burada gerçek bir derleme/simülatör testi yapılamadı). Kurulum:
+
+1. Xcode'da yeni bir **iOS App** projesi oluştur (Interface: SwiftUI, Language: Swift), `forIphone/WonnaHome/` içindeki tüm `.swift` dosyalarını, `on.wav`/`off.wav` dosyalarını ve `Assets.xcassets`'i projeye ekle (mevcut `Assets.xcassets`'in üzerine yaz, ya da içeriğini birleştir).
+2. **Info'ya (veya proje ayarlarının "Info" sekmesine) `Privacy - Local Network Usage Description` (`NSLocalNetworkUsageDescription`) ekle** ve bir açıklama yaz (ör. "Wonna Home, aynı Wi-Fi ağındaki ampulleri ve süpürgeyi bulup kontrol etmek için yerel ağa erişir."). Bu olmadan iOS 14+'ta uygulama yerel ağdaki cihazlara erişemez ve tarama sessizce hiçbir şey bulamaz.
+3. App Sandbox derdi yok (iOS'ta zaten yok) — ama `Process`/shell çalıştırma da yok, bu yüzden Wiz protokolü burada `WizService.swift` ile tamamen native UDP soket üzerinden konuşuyor (bkz. proje yapısı bölümü).
+4. Derle ve gerçek bir cihaza veya simülatöre çalıştır — telefonun ampuller/süpürgeyle **aynı Wi-Fi ağında** olması gerekiyor (hücresel veri üzerinden çalışmaz). İlk taramada çıkan yerel ağ izni isteğini onayla.
+5. Yeelight/Xiaomi tarafı forMac ile birebir aynı protokolü konuşuyor (bkz. yukarıdaki bölümler ve `VACUUM_SETUP.md`); tek fark Wiz'in artık `nc` yerine native soket kullanması ve subnet taramasının sabit değil dinamik olması.
