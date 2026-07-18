@@ -14,15 +14,15 @@ Wiz ve Yeelight tamamen açık, token gerektirmeyen yerel protokoller kullanıyo
 
 ## Adım 1 — Yerel Token'ı Çıkarma
 
-Kullanılan araç: **[Xiaomi Cloud Tokens Extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor)** (Piotr Machowski, Home Assistant topluluğunda yaygın kullanılan güvenilir açık kaynak araç).
+Kullanılan araç: **[Xiaomi Cloud Tokens Extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor)** (Piotr Machowski, Home Assistant topluluğunda yaygın kullanılan güvenilir açık kaynak araç). Bu depoya `tools/xiaomi-cloud-tokens-extractor/` altında **gömülü bir kopyası** var (upstream repo silinir/değişirse token'ı yeniden çıkarabilmek için) — normalde bunu kullan:
 
 ```bash
-wget https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor/releases/latest/download/token_extractor.zip
-unzip token_extractor.zip
-cd token_extractor/token_extractor
+cd tools/xiaomi-cloud-tokens-extractor
 pip3 install -r requirements.txt --break-system-packages   # macOS'ta gerekebilir
 python3 token_extractor.py
 ```
+
+(Güncel sürümü çekmek istersen `tools/xiaomi-cloud-tokens-extractor/README.md`'deki güncelleme komutlarına bak. Ya da doğrudan upstream'den de indirebilirsin: `wget https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor/releases/latest/download/token_extractor.zip`.)
 
 Çalıştırınca:
 
@@ -121,8 +121,25 @@ Arayüzden ekleme: Vacuum sekmesi → "Süpürge Ekle" formuna isim, IP, token g
 3. Bağlantı doğrulanırsa süpürge kartı belirir; Başlat/Durdur/Şarja Git butonlarıyla kontrol edebilirsin.
 4. Süpürgenin IP'si zamanla değişirse (router DHCP), aynı formu yeni IP ile tekrar doldurup **Bağlan**'a basman yeterli — aynı token geçerli kalır.
 
+Bu akış macOS ve iOS'ta birebir aynı — `VacuumService.swift`/`MiioService.swift`/`KeychainService.swift` iki platform arasında hiç değişmeden kopyalandı (bkz. `README.md` → Proje yapısı).
+
+## Sorun Giderme: "Bağlanamadı ❌" (doğru IP/token'a rağmen)
+
+**2026-07-18'de tespit edildi:** IP/token doğru girilse bile handshake paketine (UDP 54321) hiç cevap gelmiyordu — hem iPhone'dan hem de aynı ağdaki Mac'ten. Bunun **uygulama hatası değil, süpürgenin o an o IP'de ağda olmaması** olduğu şu şekilde doğrulandı:
+
+1. Aynı 32 baytlık "hello" handshake paketini (token gerekmez, sadece `21 31 00 20` + 28×`0xFF`) doğrudan Mac'ten Python ile o IP:54321'e gönderip cevap bekle:
+   ```python
+   import socket
+   s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+   s.settimeout(3.0)
+   s.sendto(bytes([0x21,0x31,0x00,0x20]) + b'\xff'*28, ("192.168.1.124", 54321))
+   print(s.recvfrom(64))   # zaman aşımı olursa cihaz o IP'de cevap vermiyor demektir
+   ```
+2. `arp -a` çıktısında o IP `(incomplete)` görünüyorsa (MAC çözülememiş), o an o adrese cevap veren hiçbir cihaz yok demektir.
+3. Bu durumda: süpürge kapalı/uykuda olabilir, ya da router DHCP ile farklı bir IP atamış olabilir (bkz. yukarıdaki "Yeniden Kurulum Adımları" madde 4). Router'ın yönetim panelinden bağlı cihazlar listesinde `54:48:E6:E9:F6:2B` MAC adresini arayarak güncel IP'yi bulabilirsin, ya da Mi Home/Xiaomi Home uygulamasından bakabilirsin.
+
 ## Kullanılan GitHub Kaynakları
 
-- **[PiotrMachowski/Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor)** — yerel token'ı Xiaomi hesabından çıkarmak için kullanılan araç.
+- **[PiotrMachowski/Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor)** — yerel token'ı Xiaomi hesabından çıkarmak için kullanılan araç. Bu reponun `tools/xiaomi-cloud-tokens-extractor/` klasöründe MIT lisansıyla gömülü bir kopyası var, bkz. Adım 1.
 - **[rytilahti/python-miio](https://github.com/rytilahti/python-miio)** — `mijia.vacuum.v2` modelinin MIoT-spec komut setini (siid/aiid/piid haritası, durum enum'ı) doğrulamak için incelenen referans kütüphane. Özellikle `miio/integrations/mijia/vacuum/g1vacuum.py` ve `miio/miot_device.py` dosyaları.
 - **[xs0521/EasyYeelight](https://github.com/xs0521/EasyYeelight)** — bu süpürge entegrasyonuyla doğrudan ilgili değil, ama Yeelight entegrasyonunda kullanılan native soket yaklaşımının ilham kaynağı (bkz. `README.md`).

@@ -1,6 +1,6 @@
 # Wonna Home
 
-Wonna Home, yerel Wi-Fi ağındaki akıllı ampulleri bulup kontrol eden native bir macOS (SwiftUI) uygulamasıdır — bulut yok, hesap yok, internet gerekmiyor. Şu anda **Wiz** ve **Yeelight** ampullerini aynı arayüzden birlikte destekliyor.
+Wonna Home, yerel Wi-Fi ağındaki akıllı ampulleri bulup kontrol eden native bir SwiftUI uygulamasıdır — bulut yok, hesap yok, internet gerekmiyor. Şu anda **Wiz** ve **Yeelight** ampullerini aynı arayüzden birlikte destekliyor. **macOS** (`forMac/`) ve **iOS** (`forIphone/`) için ayrı ama aynı özelliklere sahip iki uygulama olarak geliştiriliyor; protokol katmanları (Yeelight, Xiaomi/Mijia, Keychain) iki platform arasında birebir aynı kod, sadece platforma özgü kısımlar (Wiz protokolü, arayüz) ayrı.
 
 Uygulama, sadece Wiz ampulleri destekleyen bir başlangıç noktasından ([AdityaBhadang/WizRemoteApp](https://github.com/AdityaBhadang/WizRemoteApp)'tan esinlenerek/temel alınarak) yola çıktı ve genel bir yerel akıllı aydınlatma kontrolcüsüne dönüştü.
 
@@ -12,6 +12,7 @@ Uygulama, sadece Wiz ampulleri destekleyen bir başlangıç noktasından ([Adity
 - Tüm ağ için tek tuşla "Tümünü Aç" / "Tümünü Kapat".
 - **Hızlı Eylemler**: her ampul için ayrı ayrı aç/kapat + renk durumu belirleyip isimlendirilmiş bir kısayol olarak kaydetme (tek eylemde Wiz ve Yeelight ampullerini karıştırabilirsin), sonra tek tıkla çalıştırma. Sonradan düzenlenebilir ve silinebilir.
 - Bulunan ampulleri açılışlar arasında hatırlıyor (normal açılışta taramayı atlıyor; yenile butonu yeni/taşınmış ampuller için tam taramayı zorluyor).
+- **Manuel IP ile ekleme** (şu an sadece iOS): otomatik tarama bir ampulü bulamazsa (bazı ağlarda SSDP multicast düşebiliyor, ya da Wiz ampulü taranan subnet dışında olabilir), "Ampuller" başlığındaki **+** ile IP'yi elle girip doğrudan bağlanabiliyorsun — ekleme sırasında uygulama gerçekten cevap alıp almadığını test edip ona göre ekliyor/reddediyor.
 - Her şey yerel ağ üzerinden çalışıyor — uygulama hiçbir bulut servisiyle konuşmuyor.
 
 ## Proje yapısı
@@ -33,13 +34,22 @@ forMac/                   macOS uygulaması (Wonna Home)
   build/                  Derlenmiş .app çıktısı
 
 forIphone/                iOS uygulaması (Wonna Home)
+  project.yml             XcodeGen proje tanımı (bundle id, Info.plist ayarları,
+                           signing) — WonnaHome.xcodeproj buradan üretiliyor
+  WonnaHome.xcodeproj/    `xcodegen generate` ile project.yml'den üretilen gerçek
+                           Xcode projesi (elle düzenlenmiyor; WonnaHome/ altına
+                           dosya eklenince ya da project.yml değişince yeniden
+                           üretilir — bkz. "Çalıştırma (iOS)")
+  Generated-Info.plist    xcodegen'in project.yml'den ürettiği Info.plist
   WonnaHome/
     WonnaHomeApp.swift    Uygulama giriş noktası (sade — pencere yönetimi yok, tam ekran çalışıyor)
     ContentView.swift     forMac ile aynı SwiftUI arayüzü, UIKit'e uyarlanmış
                            (NSColor yerine UIColor, sabit sheet genişlikleri yerine
-                           presentationDetents, AVAudioSession kurulumu)
+                           presentationDetents, AVAudioSession kurulumu) + BulbAddForm
+                           (manuel IP ile ampul ekleme arayüzü, sadece iOS'ta var)
     BulbService.swift     forMac ile aynı model/kalıcılık — Wiz komutları artık
                            WizService üzerinden native soketle gönderiliyor (nc yok)
+                           + addManualBulb() (elle girilen IP'yi test edip ekleme)
     WizService.swift      Wiz protokolünün native UDP soket uygulaması (forMac'te
                            bu iş `nc` shell komutuyla yapılıyor — Process/NSTask
                            iOS'ta yok, o yüzden burada raw socket'e taşındı) +
@@ -48,6 +58,11 @@ forIphone/                iOS uygulaması (Wonna Home)
     MiioService.swift     forMac'tekiyle birebir aynı (zaten platform bağımsız)
     VacuumService.swift   forMac'tekiyle birebir aynı
     KeychainService.swift forMac'tekiyle birebir aynı
+
+tools/
+  xiaomi-cloud-tokens-extractor/  Süpürge token'ı çıkarmak için kullanılan
+                                   üçüncü parti aracın gömülü (vendored) kopyası
+                                   — bkz. VACUUM_SETUP.md
 ```
 
 ## Her protokol nasıl çalışıyor
@@ -88,6 +103,10 @@ Açıldıktan sonra kontrol, `YeelightService.swift` içinde ham POSIX soketleri
 
 Native soket yaklaşımı (daha önce denenen `nc` tabanlı yönteme kıyasla), çalıştığı doğrulanmış native bir macOS Yeelight kontrolcüsü olan [xs0521/EasyYeelight](https://github.com/xs0521/EasyYeelight)'ın incelenmesine dayanıyor — yukarıdaki tam protokolü/metod isimlerini doğruladı ve Yeelight ampullerini bulmanın doğru yolunun IP taraması değil, gerçek bir keşif protokolü (SSDP) olduğunu netleştirdi.
 
+### Manuel IP ile ekleme (sadece iOS)
+
+Gerçek bir cihazda (iPhone) test ederken, SSDP multicast keşfi bazı denemelerde bulmakta gecikti/başarısız oldu (aynı bulb birkaç tarama denemesinden sonra bulundu) — telefonun Wi-Fi güç yönetimi veya ağın multicast'i işleme biçimi masaüstünden farklı davranabiliyor. Bunun için `BulbService.addManualBulb(ip:kind:name:)` eklendi: kullanıcı IP'yi elle girip **Bağlan**'a bastığında uygulama o IP'ye gerçek bir durum sorgusu gönderiyor (Wiz için `WizService.getPilot`, Yeelight için `YeelightService.getPower`) — cevap gelirse ampulü ekliyor, gelmezse "Bağlanamadı" gösteriyor. Bu, taramayı değiştirmiyor/kaldırmıyor, sadece taramanın başarısız olduğu anlar için bir kaçış yolu.
+
 ## Kalıcılık
 
 Her şey `UserDefaults` içinde saklanıyor (harici veritabanı yok):
@@ -113,10 +132,40 @@ Bu depoda `.xcodeproj` yok (bu projenin geliştirildiği bazı ortamlarda Xcode 
 
 ## Çalıştırma (iOS)
 
-`forIphone/`'da da `.xcodeproj` yok, aynı sebepten (bu ortamda tam Xcode/iOS SDK kurulu değil, sadece Command Line Tools var — bu yüzden burada gerçek bir derleme/simülatör testi yapılamadı). Kurulum:
+**Güncel durum (bu Mac'te):** Xcode artık kurulu (`/Applications/Xcode.app`, iOS 26.5 platform desteğiyle), Apple ID (`fatihgayberii@icloud.com`) Xcode → Settings → Accounts'a eklenmiş durumda, ve `forIphone/WonnaHome.xcodeproj` gerçek, çalışan bir Xcode projesi olarak duruyor — `forIphone/project.yml`'den [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) ile üretildi. `WonnaHome/` altına yeni bir `.swift` dosyası eklenirse veya `project.yml` değişirse, `forIphone/` içinde `xcodegen generate` çalıştırıp projeyi yeniden üretmek yeterli — elle `.xcodeproj` düzenlemeye gerek yok.
 
-1. Xcode'da yeni bir **iOS App** projesi oluştur (Interface: SwiftUI, Language: Swift), `forIphone/WonnaHome/` içindeki tüm `.swift` dosyalarını, `on.wav`/`off.wav` dosyalarını ve `Assets.xcassets`'i projeye ekle (mevcut `Assets.xcassets`'in üzerine yaz, ya da içeriğini birleştir).
-2. **Info'ya (veya proje ayarlarının "Info" sekmesine) `Privacy - Local Network Usage Description` (`NSLocalNetworkUsageDescription`) ekle** ve bir açıklama yaz (ör. "Wonna Home, aynı Wi-Fi ağındaki ampulleri ve süpürgeyi bulup kontrol etmek için yerel ağa erişir."). Bu olmadan iOS 14+'ta uygulama yerel ağdaki cihazlara erişemez ve tarama sessizce hiçbir şey bulamaz.
-3. App Sandbox derdi yok (iOS'ta zaten yok) — ama `Process`/shell çalıştırma da yok, bu yüzden Wiz protokolü burada `WizService.swift` ile tamamen native UDP soket üzerinden konuşuyor (bkz. proje yapısı bölümü).
-4. Derle ve gerçek bir cihaza veya simülatöre çalıştır — telefonun ampuller/süpürgeyle **aynı Wi-Fi ağında** olması gerekiyor (hücresel veri üzerinden çalışmaz). İlk taramada çıkan yerel ağ izni isteğini onayla.
-5. Yeelight/Xiaomi tarafı forMac ile birebir aynı protokolü konuşuyor (bkz. yukarıdaki bölümler ve `VACUUM_SETUP.md`); tek fark Wiz'in artık `nc` yerine native soket kullanması ve subnet taramasının sabit değil dinamik olması.
+- **Bundle ID:** `com.gayberi.wonnahome`
+- **Signing:** Otomatik, ücretsiz (kişisel) Apple ID takımı — bkz. aşağıdaki "7 günlük süre" notu.
+- **Bilinen cihaz:** "Wonnasmith" (iPhone 13 mini) — daha önce bu Mac'e USB ile bağlanıp güvenildi. Farklı/yeni bir cihaz bağlanırsa `xcrun devicectl list devices` ile UDID'sini bul.
+- **`NSLocalNetworkUsageDescription`** zaten `project.yml` üzerinden Info.plist'e gömülüyor, elle eklemeye gerek yok.
+
+### Telefona (yeniden) build alıp kurma
+
+```bash
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+cd forIphone
+
+# Cihazın UDID'sini teyit et (isim değişmediyse aynı kalır):
+xcrun devicectl list devices
+DEVICE_ID="69D139C0-C76B-59E1-A6D5-27E0B54F1786"   # yukarıdaki çıktıdan doğrula
+
+xcodebuild -project WonnaHome.xcodeproj -scheme WonnaHome -configuration Debug \
+  -destination "id=$DEVICE_ID" \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
+  build
+
+# .app'in DerivedData'daki tam yolunu bul:
+APP_PATH=$(xcodebuild -project WonnaHome.xcodeproj -scheme WonnaHome -configuration Debug -showBuildSettings 2>/dev/null \
+  | awk -F'= ' '/ TARGET_BUILD_DIR/{tbd=$2} / FULL_PRODUCT_NAME /{fpn=$2} END{print tbd"/"fpn}')
+
+xcrun devicectl device install app --device "$DEVICE_ID" "$APP_PATH"
+xcrun devicectl device process launch --device "$DEVICE_ID" com.gayberi.wonnahome
+```
+
+İlk kurulumda olduğu gibi telefonda **Ayarlar → Genel → VPN ve Cihaz Yönetimi → geliştirici sertifikasına güven** onayı tekrar istenebilir (özellikle imzalayan sertifika/profil değiştiyse) — o zaman uygulama telefonda direkt açılmaz, önce o onay verilmeli.
+
+### 7 günlük süre — neden ve ne yapılmalı
+
+Ücretsiz Apple ID ile imzalanan geliştirme build'lerinin provisioning profili **tam 7 gün** geçerli (Xcode'un otomatik ürettiği "iOS Team Provisioning Profile"). Süre dolunca uygulama telefonda **açılmayı reddeder** ("güvenilir değil" tarzı bir hata) — sadece uygulamayı açmaya çalışmak yetmez, yukarıdaki build+install adımlarının **yeniden** çalıştırılması gerekir (kod değişmemiş olsa bile). Kalıcı çözüm: Apple Developer Program'a kaydolmak (~$99/yıl) → profil süresi ~1 yıla çıkar. Bu, ödeme ve Apple ID onayı gerektirdiğinden Xcode → Settings → Accounts → "Enroll" üzerinden hesap sahibinin kendisi tarafından yapılmalı.
+
+Yeelight/Xiaomi protokol tarafı forMac ile birebir aynı (bkz. yukarıdaki bölümler ve `VACUUM_SETUP.md`); tek fark Wiz'in `nc` yerine native soket (`WizService.swift`) kullanması ve subnet taramasının sabit değil dinamik olması.
