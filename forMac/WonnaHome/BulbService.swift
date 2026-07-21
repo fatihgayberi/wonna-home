@@ -101,6 +101,52 @@ class BulbService: ObservableObject {
         }
     }
 
+    // MARK: - Cross-device sync (Google Drive) — see DriveSyncService.swift
+
+    func buildSyncSection() -> BulbSyncSection {
+        let known = bulbs.map { SyncKnownBulb(ip: $0.ip, kind: $0.kind) }
+        var names: [String: String] = [:]
+        var colors: [String: String] = [:]
+        var brightness: [String: Int] = [:]
+        for bulb in bulbs {
+            names[bulb.ip] = savedName(for: bulb.ip)
+            if let c = savedColorComponents(for: bulb.ip) {
+                colors[bulb.ip] = "\(c.red),\(c.green),\(c.blue)"
+            }
+            brightness[bulb.ip] = savedBrightness(for: bulb.ip)
+        }
+        return BulbSyncSection(knownBulbs: known, names: names, colors: colors, brightness: brightness, quickActions: quickActions)
+    }
+
+    // Replaces local bulb settings (names/colors/brightness/known-bulb list/Quick Actions)
+    // with what's in the synced section — a full "equalize", not a merge (unlike
+    // VacuumService.applySync, which only adds — bulbs are cheap to rediscover if a sync
+    // goes wrong, a vacuum's token is not, see VacuumService.swift).
+    func applySync(_ section: BulbSyncSection) {
+        for known in section.knownBulbs {
+            if let name = section.names[known.ip] {
+                defaults.set(name, forKey: nameKey(for: known.ip))
+            }
+            if let color = section.colors[known.ip] {
+                defaults.set(color, forKey: colorKey(for: known.ip))
+            }
+            if let percent = section.brightness[known.ip] {
+                defaults.set(percent, forKey: brightnessKey(for: known.ip))
+            }
+        }
+        let known = section.knownBulbs.map { KnownBulb(ip: $0.ip, kind: $0.kind) }
+        if let data = try? JSONEncoder().encode(known) {
+            defaults.set(data, forKey: knownBulbsKey)
+        }
+
+        DispatchQueue.main.async {
+            self.quickActions = section.quickActions
+            self.saveQuickActions()
+            _ = self.loadKnownBulbs()
+            self.refreshBulbStates()
+        }
+    }
+
     func savedName(for ip: String) -> String {
         defaults.string(forKey: nameKey(for: ip)) ?? ip
     }
@@ -163,6 +209,16 @@ class BulbService: ObservableObject {
         }
     }
 
+    // Wiz bulbs mix full R+G+B LEDs to fake "white", which comes out visibly tinted
+    // (usually bluish/purplish) compared to the bulb's dedicated cold/warm white LEDs —
+    // so near-white picks are routed through c/w instead of pure RGB. Saturated colors
+    // still go through r/g/b with c/w zeroed (otherwise leftover white-channel level
+    // from a previous command washes them out).
+    private func wizChannels(red: Int, green: Int, blue: Int) -> (r: Int, g: Int, b: Int, c: Int, w: Int) {
+        let isNearWhite = max(red, green, blue) - min(red, green, blue) <= 20 && max(red, green, blue) >= 200
+        return isNearWhite ? (0, 0, 0, 255, 255) : (red, green, blue, 0, 0)
+    }
+
     // Light On
     func lightOn(ip: String, kind: BulbKind) {
         commandQueue.async {
@@ -171,8 +227,9 @@ class BulbService: ObservableObject {
             case .wiz:
                 let command: String
                 if let c = self.savedColorComponents(for: ip) {
+                    let ch = self.wizChannels(red: c.red, green: c.green, blue: c.blue)
                     command = #"""
-                    echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"r\":\#(c.red),\"g\":\#(c.green),\"b\":\#(c.blue),\"dimming\":\#(brightness)}}" | nc -u -w 1 \#(ip) 38899
+                    echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"r\":\#(ch.r),\"g\":\#(ch.g),\"b\":\#(ch.b),\"c\":\#(ch.c),\"w\":\#(ch.w),\"dimming\":\#(brightness)}}" | nc -u -w 1 \#(ip) 38899
                     """#
                 } else {
                     command = #"""
@@ -221,8 +278,9 @@ class BulbService: ObservableObject {
             switch kind {
             case .wiz:
                 let brightness = self.savedBrightness(for: ip)
+                let ch = self.wizChannels(red: red, green: green, blue: blue)
                 let command = #"""
-                echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"r\":\#(red),\"g\":\#(green),\"b\":\#(blue),\"dimming\":\#(brightness)}}" | nc -u -w 1 \#(ip) 38899
+                echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"r\":\#(ch.r),\"g\":\#(ch.g),\"b\":\#(ch.b),\"c\":\#(ch.c),\"w\":\#(ch.w),\"dimming\":\#(brightness)}}" | nc -u -w 1 \#(ip) 38899
                 """#
                 let output = self.runShellCommand(command)
                 print("Command output: \(output)")

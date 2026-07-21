@@ -102,6 +102,52 @@ class BulbService: ObservableObject {
         }
     }
 
+    // MARK: - Cross-device sync (Google Drive) — see DriveSyncService.swift
+
+    func buildSyncSection() -> BulbSyncSection {
+        let known = bulbs.map { SyncKnownBulb(ip: $0.ip, kind: $0.kind) }
+        var names: [String: String] = [:]
+        var colors: [String: String] = [:]
+        var brightness: [String: Int] = [:]
+        for bulb in bulbs {
+            names[bulb.ip] = savedName(for: bulb.ip)
+            if let c = savedColorComponents(for: bulb.ip) {
+                colors[bulb.ip] = "\(c.red),\(c.green),\(c.blue)"
+            }
+            brightness[bulb.ip] = savedBrightness(for: bulb.ip)
+        }
+        return BulbSyncSection(knownBulbs: known, names: names, colors: colors, brightness: brightness, quickActions: quickActions)
+    }
+
+    // Replaces local bulb settings (names/colors/brightness/known-bulb list/Quick Actions)
+    // with what's in the synced section — a full "equalize", not a merge (unlike
+    // VacuumService.applySync, which only adds — bulbs are cheap to rediscover if a sync
+    // goes wrong, a vacuum's token is not, see VacuumService.swift).
+    func applySync(_ section: BulbSyncSection) {
+        for known in section.knownBulbs {
+            if let name = section.names[known.ip] {
+                defaults.set(name, forKey: nameKey(for: known.ip))
+            }
+            if let color = section.colors[known.ip] {
+                defaults.set(color, forKey: colorKey(for: known.ip))
+            }
+            if let percent = section.brightness[known.ip] {
+                defaults.set(percent, forKey: brightnessKey(for: known.ip))
+            }
+        }
+        let known = section.knownBulbs.map { KnownBulb(ip: $0.ip, kind: $0.kind) }
+        if let data = try? JSONEncoder().encode(known) {
+            defaults.set(data, forKey: knownBulbsKey)
+        }
+
+        DispatchQueue.main.async {
+            self.quickActions = section.quickActions
+            self.saveQuickActions()
+            _ = self.loadKnownBulbs()
+            self.refreshBulbStates()
+        }
+    }
+
     func savedName(for ip: String) -> String {
         defaults.string(forKey: nameKey(for: ip)) ?? ip
     }

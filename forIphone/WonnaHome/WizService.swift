@@ -56,8 +56,15 @@ enum WizService {
         send(#"{"id":1,"method":"setPilot","params":{"dimming":\#(percent)}}"#, to: ip)
     }
 
+    // Wiz bulbs mix full R+G+B LEDs to fake "white", which comes out visibly tinted
+    // (usually bluish/purplish) compared to the bulb's dedicated cold/warm white LEDs —
+    // so near-white picks are routed through c/w instead of pure RGB. Saturated colors
+    // still go through r/g/b with c/w zeroed (otherwise leftover white-channel level
+    // from a previous command washes them out).
     static func setColor(ip: String, red: Int, green: Int, blue: Int, dimming: Int) {
-        send(#"{"id":1,"method":"setPilot","params":{"r":\#(red),"g":\#(green),"b":\#(blue),"dimming":\#(dimming)}}"#, to: ip)
+        let isNearWhite = max(red, green, blue) - min(red, green, blue) <= 20 && max(red, green, blue) >= 200
+        let ch: (r: Int, g: Int, b: Int, c: Int, w: Int) = isNearWhite ? (0, 0, 0, 255, 255) : (red, green, blue, 0, 0)
+        send(#"{"id":1,"method":"setPilot","params":{"r":\#(ch.r),"g":\#(ch.g),"b":\#(ch.b),"c":\#(ch.c),"w":\#(ch.w),"dimming":\#(dimming)}}"#, to: ip)
     }
 
     // Warm-white default scene, used when turning a bulb on with no saved color yet.

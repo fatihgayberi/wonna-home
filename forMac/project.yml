@@ -1,0 +1,33 @@
+name: WonnaHome
+options:
+  bundleIdPrefix: com.gayberi
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+targets:
+  WonnaHome:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: WonnaHome
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gayberi.wizremote
+        PRODUCT_NAME: WonnaHome
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: true
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        ENABLE_HARDENED_RUNTIME: NO
+    info:
+      path: Generated-Info.plist
+      properties:
+        CFBundleDisplayName: Wonna Home
+        NSHighResolutionCapable: true
+        NSLocalNetworkUsageDescription: "Wonna Home needs local network access to find and control your smart bulbs."
+        NSPrincipalClass: NSApplication

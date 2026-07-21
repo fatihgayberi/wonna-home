@@ -632,6 +632,120 @@ enum AppTab: CaseIterable {
     }
 }
 
+// Small reusable UI for the optional Google Drive settings sync (see DriveSyncService.swift).
+// Used once in the Light tab (bulb settings) and once in the Vacuum tab (vacuum list) —
+// both share the same Drive file ID but act on independent sections of the JSON, so a
+// sync in one tab can't affect the other.
+struct DriveSyncControls: View {
+    let title: String
+    @Binding var fileIDInput: String
+    let isSyncing: Bool
+    let statusMessage: String
+    let onExport: () -> Void
+    let onSync: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.custom("Avenir-Heavy", size: 14))
+                .foregroundColor(.white.opacity(0.8))
+
+            TextField("Drive dosya linki veya ID", text: $fileIDInput)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .onSubmit {
+                    DriveSyncService.fileID = DriveSyncService.parseFileID(from: fileIDInput)
+                }
+
+            HStack(spacing: 10) {
+                Button(action: onExport) {
+                    Text("Dışa Aktar")
+                        .font(.custom("Avenir-Heavy", size: 12))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.white.opacity(0.1))
+                        .foregroundColor(.white)
+                        .cornerRadius(12)
+                }
+                .buttonStyle(PlainButtonStyle())
+
+                Button(action: onSync) {
+                    HStack(spacing: 6) {
+                        if isSyncing { ProgressView().scaleEffect(0.6) }
+                        Text(isSyncing ? "Senkronize ediliyor..." : "Senkronize Et")
+                    }
+                    .font(.custom("Avenir-Heavy", size: 12))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color.white.opacity(0.1))
+                    .foregroundColor(.white)
+                    .cornerRadius(12)
+                }
+                .buttonStyle(PlainButtonStyle())
+                .disabled(isSyncing || fileIDInput.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+
+            if !statusMessage.isEmpty {
+                Text(statusMessage)
+                    .font(.custom("Avenir", size: 11))
+                    .foregroundColor(.white.opacity(0.6))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color.white.opacity(0.06))
+        .cornerRadius(14)
+    }
+}
+
+struct SettingsView: View {
+    @Binding var fileIDInput: String
+    let isSyncingBulbs: Bool
+    let bulbSyncStatus: String
+    let onExportBulbs: () -> Void
+    let onSyncBulbs: () -> Void
+    let isSyncingVacuum: Bool
+    let vacuumSyncStatus: String
+    let onExportVacuum: () -> Void
+    let onSyncVacuum: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Ayarlar")
+                    .font(.custom("Avenir-Heavy", size: 18))
+                Spacer()
+                Button("Kapat") { dismiss() }
+            }
+
+            DriveSyncControls(
+                title: "Senkronizasyon (Ampuller)",
+                fileIDInput: $fileIDInput,
+                isSyncing: isSyncingBulbs,
+                statusMessage: bulbSyncStatus,
+                onExport: onExportBulbs,
+                onSync: onSyncBulbs
+            )
+
+            DriveSyncControls(
+                title: "Senkronizasyon (Süpürge)",
+                fileIDInput: $fileIDInput,
+                isSyncing: isSyncingVacuum,
+                statusMessage: vacuumSyncStatus,
+                onExport: onExportVacuum,
+                onSync: onSyncVacuum
+            )
+
+            Spacer()
+        }
+        .padding(20)
+        .presentationDetents([.medium])
+    }
+}
+
 struct ContentView: View {
     @Environment(\.colorScheme) var colorScheme
     @StateObject private var viewModel: BulbService
@@ -641,6 +755,12 @@ struct ContentView: View {
     @State private var selectedTab: AppTab = .light
     @State private var showingAddVacuum = false
     @State private var showingAddBulb = false
+    @State private var driveFileIDInput = ""
+    @State private var isSyncingBulbs = false
+    @State private var bulbSyncStatus = ""
+    @State private var isSyncingVacuum = false
+    @State private var vacuumSyncStatus = ""
+    @State private var showingSettings = false
 
     init() {
         _viewModel = StateObject(wrappedValue: BulbService())
@@ -707,6 +827,105 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - Drive sync (see DriveSyncService.swift)
+
+    private func commitDriveFileID() {
+        DriveSyncService.fileID = DriveSyncService.parseFileID(from: driveFileIDInput)
+    }
+
+    private func copyToClipboard(_ text: String) {
+        UIPasteboard.general.string = text
+    }
+
+    private func encodedPayload(_ payload: SyncPayload) -> String? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(payload) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func exportBulbSync() {
+        commitDriveFileID()
+        isSyncingBulbs = true
+        bulbSyncStatus = "Hazırlanıyor..."
+        let section = viewModel.buildSyncSection()
+        DriveSyncService.download { result in
+            let existing = (try? result.get()) ?? SyncPayload()
+            var payload = existing
+            payload.bulbs = section
+            DispatchQueue.main.async {
+                isSyncingBulbs = false
+                if let text = encodedPayload(payload) {
+                    copyToClipboard(text)
+                    bulbSyncStatus = "Panoya kopyalandı — Drive dosyasına yapıştır ✅"
+                } else {
+                    bulbSyncStatus = "Dışa aktarma başarısız ❌"
+                }
+            }
+        }
+    }
+
+    private func syncBulbs() {
+        commitDriveFileID()
+        isSyncingBulbs = true
+        bulbSyncStatus = "İndiriliyor..."
+        DriveSyncService.download { result in
+            DispatchQueue.main.async {
+                isSyncingBulbs = false
+                switch result {
+                case .success(let payload):
+                    if let section = payload.bulbs {
+                        viewModel.applySync(section)
+                        bulbSyncStatus = "Senkronize edildi ✅"
+                    } else {
+                        bulbSyncStatus = "Drive dosyasında ampul ayarı yok"
+                    }
+                case .failure:
+                    bulbSyncStatus = "Senkronizasyon başarısız ❌ — linki/ID'yi kontrol et"
+                }
+            }
+        }
+    }
+
+    private func exportVacuumSync() {
+        commitDriveFileID()
+        isSyncingVacuum = true
+        vacuumSyncStatus = "Hazırlanıyor..."
+        let section = vacuumService.buildSyncSection()
+        DriveSyncService.download { result in
+            let existing = (try? result.get()) ?? SyncPayload()
+            var payload = existing
+            payload.vacuum = section
+            DispatchQueue.main.async {
+                isSyncingVacuum = false
+                if let text = encodedPayload(payload) {
+                    copyToClipboard(text)
+                    vacuumSyncStatus = "Panoya kopyalandı — Drive dosyasına yapıştır ✅"
+                } else {
+                    vacuumSyncStatus = "Dışa aktarma başarısız ❌"
+                }
+            }
+        }
+    }
+
+    private func syncVacuumEntries() {
+        commitDriveFileID()
+        isSyncingVacuum = true
+        vacuumSyncStatus = "İndiriliyor..."
+        DriveSyncService.download { result in
+            DispatchQueue.main.async {
+                isSyncingVacuum = false
+                switch result {
+                case .success(let payload):
+                    vacuumService.applySync(payload.vacuum?.vacuums ?? [])
+                    vacuumSyncStatus = (payload.vacuum == nil) ? "Drive dosyasında süpürge ayarı yok" : "Senkronize edildi ✅ (mevcut süpürgeler değişmedi)"
+                case .failure:
+                    vacuumSyncStatus = "Senkronizasyon başarısız ❌ — linki/ID'yi kontrol et"
+                }
+            }
+        }
+    }
+
     var body: some View {
         ZStack {
             LinearGradient(
@@ -737,6 +956,16 @@ struct ContentView: View {
                             .clipShape(Circle())
                             .rotationEffect(.degrees(viewModel.isScanning ? 360 : 0))
                             .animation(viewModel.isScanning ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: viewModel.isScanning)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+
+                    Button(action: { showingSettings = true }) {
+                        Image(systemName: "gearshape.fill")
+                            .font(.system(size: 22, weight: .medium, design: .rounded))
+                            .padding(5)
+                            .background(Color.white.opacity(0.1))
+                            .foregroundColor(.white)
+                            .clipShape(Circle())
                     }
                     .buttonStyle(PlainButtonStyle())
                 }
@@ -933,9 +1162,23 @@ struct ContentView: View {
                 viewModel.addManualBulb(ip: ip, kind: kind, name: name)
             }
         }
+        .sheet(isPresented: $showingSettings) {
+            SettingsView(
+                fileIDInput: $driveFileIDInput,
+                isSyncingBulbs: isSyncingBulbs,
+                bulbSyncStatus: bulbSyncStatus,
+                onExportBulbs: exportBulbSync,
+                onSyncBulbs: syncBulbs,
+                isSyncingVacuum: isSyncingVacuum,
+                vacuumSyncStatus: vacuumSyncStatus,
+                onExportVacuum: exportVacuumSync,
+                onSyncVacuum: syncVacuumEntries
+            )
+        }
         .task {
             print("Loading bulbs on view appear")
             viewModel.loadSavedBulbsOrScan()
+            driveFileIDInput = DriveSyncService.fileID ?? ""
         }
         .onChange(of: viewModel.statusMessage) {
             guard !viewModel.statusMessage.isEmpty else { return }

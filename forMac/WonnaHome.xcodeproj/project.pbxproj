@@ -1,0 +1,352 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		156F833243641748D600C360 /* DriveSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6730C6DD765B1EEEEE1C577C /* DriveSyncService.swift */; };
+		1702C166C03F28C7EA6D6C57 /* MiioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDA8A19ECEC781F3C2D75A9C /* MiioService.swift */; };
+		7441B9C5C634E9E7EC84D289 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1328E39382843798A729B88 /* ContentView.swift */; };
+		7E30B03244F24E9D824CA2E7 /* WonnaHomeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D55F41216690BB4F5E525E0 /* WonnaHomeApp.swift */; };
+		83FC5889A911B0E89CE0DD04 /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB5F38A93B68BD631F85D6EA /* KeychainService.swift */; };
+		B0FBF4B4A46592476F0DD3D8 /* off.wav in Resources */ = {isa = PBXBuildFile; fileRef = 066927F3363504D019D61AA6 /* off.wav */; };
+		C13AD4A2EDC6F8928B57F8C5 /* BulbService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F438A186B410C8028A174C9 /* BulbService.swift */; };
+		D66B2710232671CF20ADAEBC /* on.wav in Resources */ = {isa = PBXBuildFile; fileRef = B4D1E5F78E8B4713D860BC64 /* on.wav */; };
+		E7789890D5F6FBF8B45A5DC8 /* YeelightService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35908C9353B7825A54E18F4F /* YeelightService.swift */; };
+		F5F44DFA9631313249D7CDF7 /* VacuumService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC5C1FA6EAA58B2989E3FF0 /* VacuumService.swift */; };
+		F8C7A983029B7B3889ADCD49 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F715D15A690E95525E6D53BE /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		066927F3363504D019D61AA6 /* off.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = off.wav; sourceTree = "<group>"; };
+		35908C9353B7825A54E18F4F /* YeelightService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YeelightService.swift; sourceTree = "<group>"; };
+		3F438A186B410C8028A174C9 /* BulbService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulbService.swift; sourceTree = "<group>"; };
+		4BC5C1FA6EAA58B2989E3FF0 /* VacuumService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VacuumService.swift; sourceTree = "<group>"; };
+		6730C6DD765B1EEEEE1C577C /* DriveSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveSyncService.swift; sourceTree = "<group>"; };
+		6D55F41216690BB4F5E525E0 /* WonnaHomeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WonnaHomeApp.swift; sourceTree = "<group>"; };
+		A1328E39382843798A729B88 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B4D1E5F78E8B4713D860BC64 /* on.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = on.wav; sourceTree = "<group>"; };
+		BB5F38A93B68BD631F85D6EA /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
+		BDA8A19ECEC781F3C2D75A9C /* MiioService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiioService.swift; sourceTree = "<group>"; };
+		C211787E74E25A9CEE99B633 /* WonnaHome.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WonnaHome.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F715D15A690E95525E6D53BE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		5AC7096EA06CA2AED04688E4 /* WonnaHome */ = {
+			isa = PBXGroup;
+			children = (
+				F715D15A690E95525E6D53BE /* Assets.xcassets */,
+				3F438A186B410C8028A174C9 /* BulbService.swift */,
+				A1328E39382843798A729B88 /* ContentView.swift */,
+				6730C6DD765B1EEEEE1C577C /* DriveSyncService.swift */,
+				BB5F38A93B68BD631F85D6EA /* KeychainService.swift */,
+				BDA8A19ECEC781F3C2D75A9C /* MiioService.swift */,
+				066927F3363504D019D61AA6 /* off.wav */,
+				B4D1E5F78E8B4713D860BC64 /* on.wav */,
+				4BC5C1FA6EAA58B2989E3FF0 /* VacuumService.swift */,
+				6D55F41216690BB4F5E525E0 /* WonnaHomeApp.swift */,
+				35908C9353B7825A54E18F4F /* YeelightService.swift */,
+			);
+			path = WonnaHome;
+			sourceTree = "<group>";
+		};
+		5FEBA31DC6AAFF6789EC16F8 = {
+			isa = PBXGroup;
+			children = (
+				5AC7096EA06CA2AED04688E4 /* WonnaHome */,
+				9EA8E757AD71A4465D929748 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9EA8E757AD71A4465D929748 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C211787E74E25A9CEE99B633 /* WonnaHome.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4B236A782CCC613ED94A1D6A /* WonnaHome */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FEBA3ACB8C564CC347F49C2A /* Build configuration list for PBXNativeTarget "WonnaHome" */;
+			buildPhases = (
+				74291A5C43BE572D712F6D11 /* Sources */,
+				09C74FCAC0958440429E54F6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WonnaHome;
+			packageProductDependencies = (
+			);
+			productName = WonnaHome;
+			productReference = C211787E74E25A9CEE99B633 /* WonnaHome.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A0EA926B39548041DD726063 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					4B236A782CCC613ED94A1D6A = {
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = DE2222C02900374C4CB17D08 /* Build configuration list for PBXProject "WonnaHome" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 5FEBA31DC6AAFF6789EC16F8;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 9EA8E757AD71A4465D929748 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4B236A782CCC613ED94A1D6A /* WonnaHome */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		09C74FCAC0958440429E54F6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F8C7A983029B7B3889ADCD49 /* Assets.xcassets in Resources */,
+				B0FBF4B4A46592476F0DD3D8 /* off.wav in Resources */,
+				D66B2710232671CF20ADAEBC /* on.wav in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		74291A5C43BE572D712F6D11 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C13AD4A2EDC6F8928B57F8C5 /* BulbService.swift in Sources */,
+				7441B9C5C634E9E7EC84D289 /* ContentView.swift in Sources */,
+				156F833243641748D600C360 /* DriveSyncService.swift in Sources */,
+				83FC5889A911B0E89CE0DD04 /* KeychainService.swift in Sources */,
+				1702C166C03F28C7EA6D6C57 /* MiioService.swift in Sources */,
+				F5F44DFA9631313249D7CDF7 /* VacuumService.swift in Sources */,
+				7E30B03244F24E9D824CA2E7 /* WonnaHomeApp.swift in Sources */,
+				E7789890D5F6FBF8B45A5DC8 /* YeelightService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0AA16BA1ADEFCD8A00B8705C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		38E73B309C2AF981D85964B6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = "Generated-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gayberi.wizremote;
+				PRODUCT_NAME = WonnaHome;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		85636AF93E558FD83E56F2B8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = "Generated-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gayberi.wizremote;
+				PRODUCT_NAME = WonnaHome;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		85DF62BA0C5CA75F7B018C5A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		DE2222C02900374C4CB17D08 /* Build configuration list for PBXProject "WonnaHome" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0AA16BA1ADEFCD8A00B8705C /* Debug */,
+				85DF62BA0C5CA75F7B018C5A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FEBA3ACB8C564CC347F49C2A /* Build configuration list for PBXNativeTarget "WonnaHome" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				85636AF93E558FD83E56F2B8 /* Debug */,
+				38E73B309C2AF981D85964B6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A0EA926B39548041DD726063 /* Project object */;
+}

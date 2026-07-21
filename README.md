@@ -31,6 +31,8 @@ forMac/                   macOS uygulaması (Wonna Home)
                            (AES-128-CBC şifreli komutlar — bkz. VACUUM_SETUP.md)
     VacuumService.swift   Süpürge modeli, kalıcılık, temizlik kontrolleri
     KeychainService.swift Süpürge token'ının Keychain'de saklanması
+    DriveSyncService.swift Google Drive üzerinden opsiyonel ayar senkronu — model
+                            + indirme (bkz. "Cihazlar Arası Senkron" bölümü)
   build/                  Derlenmiş .app çıktısı
 
 forIphone/                iOS uygulaması (Wonna Home)
@@ -58,6 +60,7 @@ forIphone/                iOS uygulaması (Wonna Home)
     MiioService.swift     forMac'tekiyle birebir aynı (zaten platform bağımsız)
     VacuumService.swift   forMac'tekiyle birebir aynı
     KeychainService.swift forMac'tekiyle birebir aynı
+    DriveSyncService.swift forMac'tekiyle birebir aynı (platform bağımsız)
 
 tools/
   xiaomi-cloud-tokens-extractor/  Süpürge token'ı çıkarmak için kullanılan
@@ -74,12 +77,20 @@ Wiz ampulleri **UDP 38899 portu** üzerinden basit bir JSON-RPC benzeri protokol
 Gönderilen örnek komutlar (`nc -u` üzerinden — çünkü bu, Yeelight için eklenen native soket katmanından önce yazıldı):
 
 ```json
-{"id":1,"method":"getProp","params":["power"]}                                  // keşif denemesi
-{"id":1,"method":"setPilot","params":{"sceneId":11,"dimming":100}}              // açma (sıcak beyaz)
-{"id":1,"method":"setPilot","params":{"r":255,"g":0,"b":0,"dimming":100}}       // açma + renk
-{"id":1,"method":"setState","params":{"state":false}}                          // kapama
-{"id":1,"method":"setPilot","params":{"dimming":50}}                            // sadece parlaklık
+{"id":1,"method":"getProp","params":["power"]}                                          // keşif denemesi
+{"id":1,"method":"setPilot","params":{"sceneId":11,"dimming":100}}                      // açma (sıcak beyaz)
+{"id":1,"method":"setPilot","params":{"r":255,"g":0,"b":0,"c":0,"w":0,"dimming":100}}   // açma + doygun renk (kırmızı)
+{"id":1,"method":"setPilot","params":{"r":0,"g":0,"b":0,"c":255,"w":255,"dimming":100}} // açma + beyaza yakın renk seçimi
+{"id":1,"method":"setState","params":{"state":false}}                                  // kapama
+{"id":1,"method":"setPilot","params":{"dimming":50}}                                    // sadece parlaklık
 ```
+
+**Renk gönderirken `c`/`w` (soğuk/sıcak beyaz kanalı) ile `r`/`g`/`b` birbirini dışlayacak şekilde gönderiliyor** (`BulbService.wizChannels()` / iOS'ta `WizService.setColor()`):
+
+- **Doygun renkler** (kırmızı, mavi, yeşil vb.): `r/g/b` gönderiliyor, `c`/`w` açıkça `0` — aksi halde ampul önceki komuttan kalan beyaz kanal seviyesini renge karıştırmaya devam edip rengi soluklaştırıyor/kaydırıyor.
+- **Beyaza yakın renkler** (kanallar arası fark ≤20 ve parlaklık ≥200, ör. renk çarkından tam beyaz seçmek): tam tersi — `r/g/b` sıfırlanıp `c`/`w` tam güce (255) çekiliyor. Sebep: Wiz ampuller RGB LED'lerini tam güçte karıştırarak "beyaz" üretmeye çalıştığında sonuç gerçek beyaz LED'ler kadar temiz çıkmıyor (genelde mavimsi/morumsu bir ton alıyor) — bu yüzden beyaz isteğini pürüzsüz karışım yerine ampulün kendi beyaz LED'lerine yönlendiriyoruz.
+
+`dimming`-only ve `sceneId` (varsayılan açma) komutları bundan etkilenmiyor.
 
 **Bilinen sınırlama (sadece forMac):** subnet `192.168.1.x` olarak sabitlenmiş. Router'ın farklı bir aralıkta IP dağıtması durumunda (ör. `192.168.0.x`, `10.0.0.x`) tarama hiçbir şey bulamaz. iOS tarafında (`forIphone/WonnaHome/WizService.swift`) bu sınırlama yok — telefon farklı ağlar arasında sık gezdiği için subnet, `getifaddrs` ile cihazın kendi Wi-Fi (`en0`) IP'sinden her taramada dinamik olarak okunuyor.
 
@@ -116,6 +127,31 @@ Her şey `UserDefaults` içinde saklanıyor (harici veritabanı yok):
 - Hızlı Eylemler, JSON kodlanmış `QuickAction` kayıtları olarak.
 
 Durum, sabit bir cihaz kimliği (MAC adresi) yerine IP adresine göre anahtarlandığından, router'ın DHCP ile farklı bir IP verdiği bir ampul "yeni" olarak görünecek ve yeniden isimlendirilmesi/ayarlanması gerekecektir — bu bilinen bir basitleştirme, hata değil.
+
+## Cihazlar Arası Senkron (opsiyonel, Google Drive)
+
+macOS ve iOS uygulamaları tamamen ayrı `UserDefaults` depoları kullanıyor — birinde yapılan bir değişiklik diğerine otomatik yansımıyor. Bunu isteğe bağlı olarak çözmek için, kullanıcının kendi Google Drive'ındaki paylaşılan bir JSON dosyası üzerinden **tek yönlü, elle tetiklenen** bir senkron var (`DriveSyncService.swift`).
+
+**Neden Google OAuth yok:** Drive API'sini uygulamaya gömmek (kimlik doğrulama akışı, token yenileme, redirect URI) bu özelliğin boyutuna göre aşırı büyük bir iş olurdu. Bunun yerine Drive dosyası **"Bağlantıya sahip olan herkes → Görüntüleyici"** olarak paylaşılıyor ve uygulama `https://drive.google.com/uc?export=download&id=<ID>` adresine kimlik doğrulamasız düz bir HTTP GET atarak okuyor. **Yazma otomatik değil** — "Dışa Aktar" butonu güncel JSON'u panoya kopyalıyor, kullanıcı bunu Drive dosyasına kendi yapıştırıp kaydediyor; diğer cihazda "Senkronize Et" bu güncellenmiş dosyayı indirip uyguluyor.
+
+### Kurulum
+
+1. Google Drive'da boş bir `.json` dosyası oluştur (içeriği önemli değil, uygulama ilk Dışa Aktar'da dolduracak).
+2. Paylaş → **"Bağlantıya sahip olan herkes"** → **Görüntüleyici**.
+3. Paylaşım linkini (`.../file/d/BURASI_ID/view` biçiminde) kopyala, uygulamada Light ya da Vacuum sekmesindeki "Senkronizasyon" kutusuna yapıştır — `DriveSyncService.parseFileID` linkten ID'yi kendisi ayıklıyor, ham ID de girilebilir. Bu ID her iki sekmede de aynı, tek dosya paylaşılıyor.
+
+### Ne senkronlanıyor, ne senkronlanmıyor
+
+Ampul ve süpürge senkronu **birbirinden bağımsız** çalışıyor — biri diğerini asla etkilemiyor, iki ayrı buton çifti (her sekmede kendi Dışa Aktar/Senkronize Et'i) ve JSON içinde iki ayrı üst-seviye alan (`bulbs`, `vacuum`) var.
+
+- **Ampuller (`bulbs`) — tam eşitleme:** bilinen ampul listesi, özel isimler, son renkler, son parlaklıklar, Hızlı Eylemler. Senkronize Et, yerel veriyi Drive'daki ile **değiştirir**. Bunun güvenli olmasının sebebi: yanlış giderse tek maliyeti bir "yenile" ile yeniden taramak.
+- **Süpürge (`vacuum`) — sadece ekleme:** IP + isim + model. Senkronize Et, yerelde **zaten var olan hiçbir süpürge girdisine dokunmaz** — sadece Drive'da olup yerelde olmayan IP'leri ekler. Sebep: süpürge kurulumu (Xiaomi cloud'dan token çıkarma, bkz. `VACUUM_SETUP.md`) zahmetli, yanlışlıkla silinmesi/üzerine yazılması pahalıya patlar.
+- **Süpürge token'ı asla senkronlanmıyor** — `SyncVacuumEntry` yapısında token alanı hiç yok (yapısal olarak imkansız), zaten `VacuumDevice`'ın kendi `Codable` uygulaması da token'ı hariç tutuyor (bkz. yukarıdaki "Kalıcılık"). Eklenen bir süpürge girdisi token'sız gelir, o cihazda çalışması için "Süpürge Ekle" formundan aynı IP ile token'ı elle girmen gerekir.
+- **Senkronlanmayan:** ampul/süpürgenin anlık açık-kapalı/pil/temizlik durumu — bunlar her cihaz kendi taramasıyla öğreniyor, senkronla taşınması anlamsız/yanıltıcı olurdu.
+
+### Dışa Aktar'ın "diğer bölümü bozmama" garantisi
+
+Dışa Aktar, panoya kopyalamadan önce Drive'daki **mevcut** JSON'u indirir, sadece kendi bölümünü (`bulbs` ya da `vacuum`) yerel veriyle değiştirir, diğer bölümü **olduğu gibi** bırakır — böylece Ampul sekmesinden Dışa Aktar edip Drive dosyasının tamamını değiştirsen bile Süpürge bölümü (ya da tam tersi) kaybolmaz.
 
 ## Referanslar
 
