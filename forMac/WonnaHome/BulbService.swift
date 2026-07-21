@@ -193,11 +193,7 @@ class BulbService: ObservableObject {
         commandQueue.async {
             switch kind {
             case .wiz:
-                let command = #"""
-                echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"dimming\":\#(clamped)}}" | nc -u -w 1 \#(ip) 38899
-                """#
-                let output = self.runShellCommand(command)
-                print("Command output: \(output)")
+                WizService.setDimming(ip: ip, percent: clamped)
             case .yeelight:
                 YeelightService.setBrightness(ip: ip, percent: clamped)
             }
@@ -209,35 +205,17 @@ class BulbService: ObservableObject {
         }
     }
 
-    // Wiz bulbs mix full R+G+B LEDs to fake "white", which comes out visibly tinted
-    // (usually bluish/purplish) compared to the bulb's dedicated cold/warm white LEDs —
-    // so near-white picks are routed through c/w instead of pure RGB. Saturated colors
-    // still go through r/g/b with c/w zeroed (otherwise leftover white-channel level
-    // from a previous command washes them out).
-    private func wizChannels(red: Int, green: Int, blue: Int) -> (r: Int, g: Int, b: Int, c: Int, w: Int) {
-        let isNearWhite = max(red, green, blue) - min(red, green, blue) <= 20 && max(red, green, blue) >= 200
-        return isNearWhite ? (0, 0, 0, 255, 255) : (red, green, blue, 0, 0)
-    }
-
     // Light On
     func lightOn(ip: String, kind: BulbKind) {
         commandQueue.async {
             let brightness = self.savedBrightness(for: ip)
             switch kind {
             case .wiz:
-                let command: String
                 if let c = self.savedColorComponents(for: ip) {
-                    let ch = self.wizChannels(red: c.red, green: c.green, blue: c.blue)
-                    command = #"""
-                    echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"r\":\#(ch.r),\"g\":\#(ch.g),\"b\":\#(ch.b),\"c\":\#(ch.c),\"w\":\#(ch.w),\"dimming\":\#(brightness)}}" | nc -u -w 1 \#(ip) 38899
-                    """#
+                    WizService.setColor(ip: ip, red: c.red, green: c.green, blue: c.blue, dimming: brightness)
                 } else {
-                    command = #"""
-                    echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"sceneId\":11,\"dimming\":\#(brightness)}}" | nc -u -w 1 \#(ip) 38899
-                    """#
+                    WizService.setWarmScene(ip: ip, dimming: brightness)
                 }
-                let output = self.runShellCommand(command)
-                print("Command output: \(output)")
             case .yeelight:
                 YeelightService.powerOn(ip: ip)
                 if let c = self.savedColorComponents(for: ip) {
@@ -257,11 +235,7 @@ class BulbService: ObservableObject {
         commandQueue.async {
             switch kind {
             case .wiz:
-                let command = #"""
-                echo -n "{\"id\":1,\"method\":\"setState\",\"params\":{\"state\":false}}" | nc -u -w 1 \#(ip) 38899
-                """#
-                let output = self.runShellCommand(command)
-                print("Command output: \(output)")
+                WizService.setPower(ip: ip, on: false)
             case .yeelight:
                 YeelightService.powerOff(ip: ip)
             }
@@ -278,12 +252,7 @@ class BulbService: ObservableObject {
             switch kind {
             case .wiz:
                 let brightness = self.savedBrightness(for: ip)
-                let ch = self.wizChannels(red: red, green: green, blue: blue)
-                let command = #"""
-                echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"r\":\#(ch.r),\"g\":\#(ch.g),\"b\":\#(ch.b),\"c\":\#(ch.c),\"w\":\#(ch.w),\"dimming\":\#(brightness)}}" | nc -u -w 1 \#(ip) 38899
-                """#
-                let output = self.runShellCommand(command)
-                print("Command output: \(output)")
+                WizService.setColor(ip: ip, red: red, green: green, blue: blue, dimming: brightness)
             case .yeelight:
                 YeelightService.powerOn(ip: ip)
                 YeelightService.setRGB(ip: ip, red: red, green: green, blue: blue)
@@ -356,10 +325,7 @@ class BulbService: ObservableObject {
 
         for bulb in wizBulbs {
             DispatchQueue.global(qos: .userInitiated).async {
-                let testCommand = #"""
-                echo -n "{\"id\":1,\"method\":\"getPilot\",\"params\":{}}" | nc -u -w 1 \#(bulb.ip) 38899
-                """#
-                let response = self.runShellCommand(testCommand)
+                let response = WizService.getPilot(ip: bulb.ip)
                 guard response.contains("\"result\"") else { return }
                 self.setBulbState(ip: bulb.ip, isOn: response.contains("\"state\":true"))
             }
@@ -432,10 +398,7 @@ class BulbService: ObservableObject {
 
             scanQueue.addOperation {
                 defer { group.leave() }
-                let testCommand = #"""
-                echo -n "{\"id\":1,\"method\":\"getPilot\",\"params\":{}}" | nc -u -w 1 \#(ip) 38899
-                """#
-                let response = self.runShellCommand(testCommand)
+                let response = WizService.getPilot(ip: ip)
                 if response.contains("\"result\"") {
                     let isOn = response.contains("\"state\":true")
                     addFoundBulb(ip: ip, kind: .wiz, isOn: isOn)
@@ -462,26 +425,5 @@ class BulbService: ObservableObject {
                 self.statusMessage = "No bulbs found on network ❌"
             }
         }
-    }
-
-    // Shell command runner
-    func runShellCommand(_ command: String) -> String {
-        let process = Process()
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        process.arguments = ["-c", command]
-        process.launchPath = "/bin/zsh"
-
-        do {
-            try process.run()
-        } catch {
-            print("Failed to run shell command: \(error)")
-            return ""
-        }
-
-        process.waitUntilExit()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        return String(decoding: data, as: UTF8.self)
     }
 }

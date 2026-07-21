@@ -17,6 +17,7 @@
 		D66B2710232671CF20ADAEBC /* on.wav in Resources */ = {isa = PBXBuildFile; fileRef = B4D1E5F78E8B4713D860BC64 /* on.wav */; };
 		E7789890D5F6FBF8B45A5DC8 /* YeelightService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35908C9353B7825A54E18F4F /* YeelightService.swift */; };
 		F5F44DFA9631313249D7CDF7 /* VacuumService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC5C1FA6EAA58B2989E3FF0 /* VacuumService.swift */; };
+		F6A8F42BF7E54519AAB486F2 /* WizService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A843FC80AC27D0457C091799 /* WizService.swift */; };
 		F8C7A983029B7B3889ADCD49 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F715D15A690E95525E6D53BE /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -28,6 +29,7 @@
 		6730C6DD765B1EEEEE1C577C /* DriveSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveSyncService.swift; sourceTree = "<group>"; };
 		6D55F41216690BB4F5E525E0 /* WonnaHomeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WonnaHomeApp.swift; sourceTree = "<group>"; };
 		A1328E39382843798A729B88 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		A843FC80AC27D0457C091799 /* WizService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WizService.swift; sourceTree = "<group>"; };
 		B4D1E5F78E8B4713D860BC64 /* on.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = on.wav; sourceTree = "<group>"; };
 		BB5F38A93B68BD631F85D6EA /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
 		BDA8A19ECEC781F3C2D75A9C /* MiioService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiioService.swift; sourceTree = "<group>"; };
@@ -48,6 +50,7 @@
 				066927F3363504D019D61AA6 /* off.wav */,
 				B4D1E5F78E8B4713D860BC64 /* on.wav */,
 				4BC5C1FA6EAA58B2989E3FF0 /* VacuumService.swift */,
+				A843FC80AC27D0457C091799 /* WizService.swift */,
 				6D55F41216690BB4F5E525E0 /* WonnaHomeApp.swift */,
 				35908C9353B7825A54E18F4F /* YeelightService.swift */,
 			);
@@ -148,6 +151,7 @@
 				83FC5889A911B0E89CE0DD04 /* KeychainService.swift in Sources */,
 				1702C166C03F28C7EA6D6C57 /* MiioService.swift in Sources */,
 				F5F44DFA9631313249D7CDF7 /* VacuumService.swift in Sources */,
+				F6A8F42BF7E54519AAB486F2 /* WizService.swift in Sources */,
 				7E30B03244F24E9D824CA2E7 /* WonnaHomeApp.swift in Sources */,
 				E7789890D5F6FBF8B45A5DC8 /* YeelightService.swift in Sources */,
 			);
