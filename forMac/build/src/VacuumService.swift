@@ -114,6 +114,24 @@ class VacuumService: ObservableObject {
         save()
     }
 
+    // MARK: - Cross-device sync (Google Drive) — see DriveSyncService.swift
+
+    func buildSyncSection() -> VacuumSyncSection {
+        VacuumSyncSection(vacuums: vacuums.map { SyncVacuumEntry(ip: $0.ip, name: $0.name, model: $0.model) })
+    }
+
+    // Additive only — never touches an existing local entry (even a stale/offline one),
+    // so a sync can't clobber a vacuum that took real effort to set up (token extraction,
+    // see VACUUM_SETUP.md). Only adds entries for IPs not already known locally. Added
+    // entries have no token (sync payloads never carry one) — they show up offline until
+    // the user re-enters the token via "Süpürge Ekle" with the same IP.
+    func applySync(_ entries: [SyncVacuumEntry]) {
+        for entry in entries where !vacuums.contains(where: { $0.ip == entry.ip }) {
+            vacuums.append(VacuumDevice(ip: entry.ip, token: "", name: entry.name, model: entry.model, isOnline: false))
+        }
+        save()
+    }
+
     // Connects to (or re-tests) a vacuum by IP + token, using miIO.info as a
     // baseline reachability check, then saves it on success.
     func addOrTestVacuum(ip: String, token: String, name: String) {

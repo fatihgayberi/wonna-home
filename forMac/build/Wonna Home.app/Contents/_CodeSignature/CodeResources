@@ -4,6 +4,14 @@
 <dict>
 	<key>files</key>
 	<dict>
+		<key>Resources/AppIcon.icns</key>
+		<data>
+		LHYdIXXCNbnRyOsxfwLYA20PRxc=
+		</data>
+		<key>Resources/Assets.car</key>
+		<data>
+		WWKIKWnzeSD5L1GrEtfuPOreNBI=
+		</data>
 		<key>Resources/off.wav</key>
 		<data>
 		irGXCFb3Aujxql5D9lJWcSBtq1U=
@@ -15,6 +23,38 @@
 	</dict>
 	<key>files2</key>
 	<dict>
+		<key>MacOS/WonnaHome.debug.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			JFgJCBcJweSwnBF0R6oVOO2r0lk=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"245809081709c1e4b09c117447aa1538edabd259"</string>
+		</dict>
+		<key>MacOS/__preview.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			FIdtHYaXQnxdWhG8ylQ3iKRySu8=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"14876d1d8697427c5d5a11bcca543788a4724aef"</string>
+		</dict>
+		<key>Resources/AppIcon.icns</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			Xr9QHIv51LDZkvhuijBS7poRNHcWXZNqEkN/uLxtb/M=
+			</data>
+		</dict>
+		<key>Resources/Assets.car</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			OAmOPqrVvn5AFlg637277/DqDphiyMZcrz8omm482Tg=
+			</data>
+		</dict>
 		<key>Resources/off.wav</key>
 		<dict>
 			<key>hash2</key>

@@ -76,6 +76,9 @@ struct BulbRow: View {
     let onColorChange: (Bulb, Color) -> Void
     let onRename: (Bulb, String) -> Void
     let onBrightnessChange: (Bulb, Int) -> Void
+    let onReconnect: (Bulb) -> Void
+
+    @State private var isReconnecting = false
 
     @State private var scale: CGFloat = 1.0
     @State private var selectedColor: Color = .white
@@ -90,6 +93,25 @@ struct BulbRow: View {
     var body: some View {
         VStack(spacing: 8) {
         HStack {
+            Button(action: {
+                isReconnecting = true
+                onReconnect(bulb)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    isReconnecting = false
+                }
+            }) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(width: 30, height: 30)
+                    .background(Color.white.opacity(0.1))
+                    .foregroundColor(.white)
+                    .clipShape(Circle())
+                    .rotationEffect(.degrees(isReconnecting ? 360 : 0))
+                    .animation(isReconnecting ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: isReconnecting)
+            }
+            .buttonStyle(PlainButtonStyle())
+            .help("Bağlanmayı yeniden dene")
+
             VStack(alignment: .leading, spacing: 2) {
                 TextField("Bulb name", text: $editedName)
                     .textFieldStyle(.plain)
@@ -103,9 +125,14 @@ struct BulbRow: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: task)
                     }
 
-                Text("\(bulb.ip) · \(bulb.kind.displayName) · \(bulb.isOn ? "On" : "Off")")
-                    .font(.custom("Avenir", size: 12))
-                    .foregroundColor(.white.opacity(0.6))
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(bulb.isReachable ? Color.green : Color.red)
+                        .frame(width: 8, height: 8)
+                    Text("\(bulb.ip) · \(bulb.kind.displayName) · \(bulb.isOn ? "On" : "Off")")
+                        .font(.custom("Avenir", size: 12))
+                        .foregroundColor(.white.opacity(0.6))
+                }
             }
 
             Spacer()
@@ -737,6 +764,10 @@ struct ContentView: View {
         }
     }
 
+    private func reconnect(_ bulb: Bulb) {
+        viewModel.reconnectBulb(ip: bulb.ip, kind: bulb.kind)
+    }
+
     // MARK: - Drive sync (see DriveSyncService.swift)
 
     private func commitDriveFileID() {
@@ -928,7 +959,7 @@ struct ContentView: View {
                     ScrollView {
                         VStack(spacing: 10) {
                             ForEach(viewModel.bulbs) { bulb in
-                                BulbRow(bulb: bulb, onToggle: toggle, onColorChange: changeColor, onRename: rename, onBrightnessChange: changeBrightness)
+                                BulbRow(bulb: bulb, onToggle: toggle, onColorChange: changeColor, onRename: rename, onBrightnessChange: changeBrightness, onReconnect: reconnect)
                             }
                         }
                     }

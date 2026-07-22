@@ -21,6 +21,11 @@ struct Bulb: Identifiable, Equatable {
     var name: String = ""
     var brightness: Int = 100
     var kind: BulbKind = .wiz
+    // Whether the last state check (initial scan, periodic refresh, or manual
+    // reconnect) actually got a response from this bulb — drives the red/green
+    // status dot in the UI. Defaults false: a bulb loaded from the saved list
+    // hasn't been re-verified yet until refreshBulbStates() runs.
+    var isReachable: Bool = false
 }
 
 struct BulbSetting: Codable, Equatable {
@@ -266,7 +271,7 @@ class BulbService: ObservableObject {
         }
     }
 
-    private func setBulbState(ip: String, isOn: Bool? = nil, color: Color? = nil, brightness: Int? = nil) {
+    private func setBulbState(ip: String, isOn: Bool? = nil, color: Color? = nil, brightness: Int? = nil, isReachable: Bool? = nil) {
         DispatchQueue.main.async {
             if let index = self.bulbs.firstIndex(where: { $0.ip == ip }) {
                 if let isOn {
@@ -277,6 +282,37 @@ class BulbService: ObservableObject {
                 }
                 if let brightness {
                     self.bulbs[index].brightness = brightness
+                }
+                if let isReachable {
+                    self.bulbs[index].isReachable = isReachable
+                }
+            }
+        }
+    }
+
+    // Manual per-bulb reconnect, triggered from the UI's reconnect button when a
+    // bulb shows red (unreachable) — a single targeted check against just this IP,
+    // not a full subnet rescan.
+    func reconnectBulb(ip: String, kind: BulbKind) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            switch kind {
+            case .wiz:
+                let response = WizService.getPilot(ip: ip, timeout: 2.0)
+                guard response.contains("\"result\"") else {
+                    self.setBulbState(ip: ip, isReachable: false)
+                    return
+                }
+                self.setBulbState(ip: ip, isOn: response.contains("\"state\":true"), isReachable: true)
+            case .yeelight:
+                let found = YeelightService.discover()
+                guard let device = found.first(where: { $0.ip == ip }) else {
+                    self.setBulbState(ip: ip, isReachable: false)
+                    return
+                }
+                if let isOn = device.isOn {
+                    self.setBulbState(ip: ip, isOn: isOn, isReachable: true)
+                } else {
+                    self.setBulbState(ip: ip, isReachable: true)
                 }
             }
         }
@@ -326,8 +362,11 @@ class BulbService: ObservableObject {
         for bulb in wizBulbs {
             DispatchQueue.global(qos: .userInitiated).async {
                 let response = WizService.getPilot(ip: bulb.ip)
-                guard response.contains("\"result\"") else { return }
-                self.setBulbState(ip: bulb.ip, isOn: response.contains("\"state\":true"))
+                guard response.contains("\"result\"") else {
+                    self.setBulbState(ip: bulb.ip, isReachable: false)
+                    return
+                }
+                self.setBulbState(ip: bulb.ip, isOn: response.contains("\"state\":true"), isReachable: true)
             }
         }
 
@@ -335,8 +374,15 @@ class BulbService: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async {
             let found = YeelightService.discover()
             for bulb in yeelightBulbs {
-                guard let device = found.first(where: { $0.ip == bulb.ip }), let isOn = device.isOn else { continue }
-                self.setBulbState(ip: bulb.ip, isOn: isOn)
+                guard let device = found.first(where: { $0.ip == bulb.ip }) else {
+                    self.setBulbState(ip: bulb.ip, isReachable: false)
+                    continue
+                }
+                if let isOn = device.isOn {
+                    self.setBulbState(ip: bulb.ip, isOn: isOn, isReachable: true)
+                } else {
+                    self.setBulbState(ip: bulb.ip, isReachable: true)
+                }
             }
         }
     }
@@ -379,7 +425,7 @@ class BulbService: ObservableObject {
                 guard !self.bulbs.contains(where: { $0.ip == ip }) else { return }
                 foundCount += 1
                 print("Found \(kind.displayName) bulb at IP: \(ip)")
-                self.bulbs.append(Bulb(ip: ip, isOn: isOn, color: self.savedColor(for: ip), name: self.savedName(for: ip), brightness: self.savedBrightness(for: ip), kind: kind))
+                self.bulbs.append(Bulb(ip: ip, isOn: isOn, color: self.savedColor(for: ip), name: self.savedName(for: ip), brightness: self.savedBrightness(for: ip), kind: kind, isReachable: true))
                 self.bulbs.sort { $0.ip < $1.ip }
             }
         }

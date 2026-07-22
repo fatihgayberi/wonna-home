@@ -21,6 +21,11 @@ struct Bulb: Identifiable, Equatable {
     var name: String = ""
     var brightness: Int = 100
     var kind: BulbKind = .wiz
+    // Whether the last state check (initial scan, periodic refresh, or manual
+    // reconnect) actually got a response from this bulb — drives the red/green
+    // status dot in the UI. Defaults false: a bulb loaded from the saved list
+    // hasn't been re-verified yet until refreshBulbStates() runs.
+    var isReachable: Bool = false
 }
 
 struct BulbSetting: Codable, Equatable {
@@ -101,6 +106,52 @@ class BulbService: ObservableObject {
         }
     }
 
+    // MARK: - Cross-device sync (Google Drive) — see DriveSyncService.swift
+
+    func buildSyncSection() -> BulbSyncSection {
+        let known = bulbs.map { SyncKnownBulb(ip: $0.ip, kind: $0.kind) }
+        var names: [String: String] = [:]
+        var colors: [String: String] = [:]
+        var brightness: [String: Int] = [:]
+        for bulb in bulbs {
+            names[bulb.ip] = savedName(for: bulb.ip)
+            if let c = savedColorComponents(for: bulb.ip) {
+                colors[bulb.ip] = "\(c.red),\(c.green),\(c.blue)"
+            }
+            brightness[bulb.ip] = savedBrightness(for: bulb.ip)
+        }
+        return BulbSyncSection(knownBulbs: known, names: names, colors: colors, brightness: brightness, quickActions: quickActions)
+    }
+
+    // Replaces local bulb settings (names/colors/brightness/known-bulb list/Quick Actions)
+    // with what's in the synced section — a full "equalize", not a merge (unlike
+    // VacuumService.applySync, which only adds — bulbs are cheap to rediscover if a sync
+    // goes wrong, a vacuum's token is not, see VacuumService.swift).
+    func applySync(_ section: BulbSyncSection) {
+        for known in section.knownBulbs {
+            if let name = section.names[known.ip] {
+                defaults.set(name, forKey: nameKey(for: known.ip))
+            }
+            if let color = section.colors[known.ip] {
+                defaults.set(color, forKey: colorKey(for: known.ip))
+            }
+            if let percent = section.brightness[known.ip] {
+                defaults.set(percent, forKey: brightnessKey(for: known.ip))
+            }
+        }
+        let known = section.knownBulbs.map { KnownBulb(ip: $0.ip, kind: $0.kind) }
+        if let data = try? JSONEncoder().encode(known) {
+            defaults.set(data, forKey: knownBulbsKey)
+        }
+
+        DispatchQueue.main.async {
+            self.quickActions = section.quickActions
+            self.saveQuickActions()
+            _ = self.loadKnownBulbs()
+            self.refreshBulbStates()
+        }
+    }
+
     func savedName(for ip: String) -> String {
         defaults.string(forKey: nameKey(for: ip)) ?? ip
     }
@@ -147,11 +198,7 @@ class BulbService: ObservableObject {
         commandQueue.async {
             switch kind {
             case .wiz:
-                let command = #"""
-                echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"dimming\":\#(clamped)}}" | nc -u -w 1 \#(ip) 38899
-                """#
-                let output = self.runShellCommand(command)
-                print("Command output: \(output)")
+                WizService.setDimming(ip: ip, percent: clamped)
             case .yeelight:
                 YeelightService.setBrightness(ip: ip, percent: clamped)
             }
@@ -169,18 +216,11 @@ class BulbService: ObservableObject {
             let brightness = self.savedBrightness(for: ip)
             switch kind {
             case .wiz:
-                let command: String
                 if let c = self.savedColorComponents(for: ip) {
-                    command = #"""
-                    echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"r\":\#(c.red),\"g\":\#(c.green),\"b\":\#(c.blue),\"dimming\":\#(brightness)}}" | nc -u -w 1 \#(ip) 38899
-                    """#
+                    WizService.setColor(ip: ip, red: c.red, green: c.green, blue: c.blue, dimming: brightness)
                 } else {
-                    command = #"""
-                    echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"sceneId\":11,\"dimming\":\#(brightness)}}" | nc -u -w 1 \#(ip) 38899
-                    """#
+                    WizService.setWarmScene(ip: ip, dimming: brightness)
                 }
-                let output = self.runShellCommand(command)
-                print("Command output: \(output)")
             case .yeelight:
                 YeelightService.powerOn(ip: ip)
                 if let c = self.savedColorComponents(for: ip) {
@@ -200,11 +240,7 @@ class BulbService: ObservableObject {
         commandQueue.async {
             switch kind {
             case .wiz:
-                let command = #"""
-                echo -n "{\"id\":1,\"method\":\"setState\",\"params\":{\"state\":false}}" | nc -u -w 1 \#(ip) 38899
-                """#
-                let output = self.runShellCommand(command)
-                print("Command output: \(output)")
+                WizService.setPower(ip: ip, on: false)
             case .yeelight:
                 YeelightService.powerOff(ip: ip)
             }
@@ -221,11 +257,7 @@ class BulbService: ObservableObject {
             switch kind {
             case .wiz:
                 let brightness = self.savedBrightness(for: ip)
-                let command = #"""
-                echo -n "{\"id\":1,\"method\":\"setPilot\",\"params\":{\"r\":\#(red),\"g\":\#(green),\"b\":\#(blue),\"dimming\":\#(brightness)}}" | nc -u -w 1 \#(ip) 38899
-                """#
-                let output = self.runShellCommand(command)
-                print("Command output: \(output)")
+                WizService.setColor(ip: ip, red: red, green: green, blue: blue, dimming: brightness)
             case .yeelight:
                 YeelightService.powerOn(ip: ip)
                 YeelightService.setRGB(ip: ip, red: red, green: green, blue: blue)
@@ -239,7 +271,7 @@ class BulbService: ObservableObject {
         }
     }
 
-    private func setBulbState(ip: String, isOn: Bool? = nil, color: Color? = nil, brightness: Int? = nil) {
+    private func setBulbState(ip: String, isOn: Bool? = nil, color: Color? = nil, brightness: Int? = nil, isReachable: Bool? = nil) {
         DispatchQueue.main.async {
             if let index = self.bulbs.firstIndex(where: { $0.ip == ip }) {
                 if let isOn {
@@ -250,6 +282,37 @@ class BulbService: ObservableObject {
                 }
                 if let brightness {
                     self.bulbs[index].brightness = brightness
+                }
+                if let isReachable {
+                    self.bulbs[index].isReachable = isReachable
+                }
+            }
+        }
+    }
+
+    // Manual per-bulb reconnect, triggered from the UI's reconnect button when a
+    // bulb shows red (unreachable) — a single targeted check against just this IP,
+    // not a full subnet rescan.
+    func reconnectBulb(ip: String, kind: BulbKind) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            switch kind {
+            case .wiz:
+                let response = WizService.getPilot(ip: ip, timeout: 2.0)
+                guard response.contains("\"result\"") else {
+                    self.setBulbState(ip: ip, isReachable: false)
+                    return
+                }
+                self.setBulbState(ip: ip, isOn: response.contains("\"state\":true"), isReachable: true)
+            case .yeelight:
+                let found = YeelightService.discover()
+                guard let device = found.first(where: { $0.ip == ip }) else {
+                    self.setBulbState(ip: ip, isReachable: false)
+                    return
+                }
+                if let isOn = device.isOn {
+                    self.setBulbState(ip: ip, isOn: isOn, isReachable: true)
+                } else {
+                    self.setBulbState(ip: ip, isReachable: true)
                 }
             }
         }
@@ -298,12 +361,12 @@ class BulbService: ObservableObject {
 
         for bulb in wizBulbs {
             DispatchQueue.global(qos: .userInitiated).async {
-                let testCommand = #"""
-                echo -n "{\"id\":1,\"method\":\"getPilot\",\"params\":{}}" | nc -u -w 1 \#(bulb.ip) 38899
-                """#
-                let response = self.runShellCommand(testCommand)
-                guard response.contains("\"result\"") else { return }
-                self.setBulbState(ip: bulb.ip, isOn: response.contains("\"state\":true"))
+                let response = WizService.getPilot(ip: bulb.ip)
+                guard response.contains("\"result\"") else {
+                    self.setBulbState(ip: bulb.ip, isReachable: false)
+                    return
+                }
+                self.setBulbState(ip: bulb.ip, isOn: response.contains("\"state\":true"), isReachable: true)
             }
         }
 
@@ -311,8 +374,15 @@ class BulbService: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async {
             let found = YeelightService.discover()
             for bulb in yeelightBulbs {
-                guard let device = found.first(where: { $0.ip == bulb.ip }), let isOn = device.isOn else { continue }
-                self.setBulbState(ip: bulb.ip, isOn: isOn)
+                guard let device = found.first(where: { $0.ip == bulb.ip }) else {
+                    self.setBulbState(ip: bulb.ip, isReachable: false)
+                    continue
+                }
+                if let isOn = device.isOn {
+                    self.setBulbState(ip: bulb.ip, isOn: isOn, isReachable: true)
+                } else {
+                    self.setBulbState(ip: bulb.ip, isReachable: true)
+                }
             }
         }
     }
@@ -355,7 +425,7 @@ class BulbService: ObservableObject {
                 guard !self.bulbs.contains(where: { $0.ip == ip }) else { return }
                 foundCount += 1
                 print("Found \(kind.displayName) bulb at IP: \(ip)")
-                self.bulbs.append(Bulb(ip: ip, isOn: isOn, color: self.savedColor(for: ip), name: self.savedName(for: ip), brightness: self.savedBrightness(for: ip), kind: kind))
+                self.bulbs.append(Bulb(ip: ip, isOn: isOn, color: self.savedColor(for: ip), name: self.savedName(for: ip), brightness: self.savedBrightness(for: ip), kind: kind, isReachable: true))
                 self.bulbs.sort { $0.ip < $1.ip }
             }
         }
@@ -374,10 +444,7 @@ class BulbService: ObservableObject {
 
             scanQueue.addOperation {
                 defer { group.leave() }
-                let testCommand = #"""
-                echo -n "{\"id\":1,\"method\":\"getPilot\",\"params\":{}}" | nc -u -w 1 \#(ip) 38899
-                """#
-                let response = self.runShellCommand(testCommand)
+                let response = WizService.getPilot(ip: ip)
                 if response.contains("\"result\"") {
                     let isOn = response.contains("\"state\":true")
                     addFoundBulb(ip: ip, kind: .wiz, isOn: isOn)
@@ -404,26 +471,5 @@ class BulbService: ObservableObject {
                 self.statusMessage = "No bulbs found on network ❌"
             }
         }
-    }
-
-    // Shell command runner
-    func runShellCommand(_ command: String) -> String {
-        let process = Process()
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        process.arguments = ["-c", command]
-        process.launchPath = "/bin/zsh"
-
-        do {
-            try process.run()
-        } catch {
-            print("Failed to run shell command: \(error)")
-            return ""
-        }
-
-        process.waitUntilExit()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        return String(decoding: data, as: UTF8.self)
     }
 }

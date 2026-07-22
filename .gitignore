@@ -17,6 +17,12 @@ xcuserdata/
 timeline.xctimeline
 playground.xcworkspace
 
+# Local build output (compiled .app + the source snapshot copied alongside it)
+forMac/build/
+
+# macOS Finder junk
+.DS_Store
+
 # Swift Package Manager
 #
 # Add this line if you want to avoid checking in source code from Swift Package Manager dependencies.
