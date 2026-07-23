@@ -12,6 +12,14 @@
 		<data>
 		WWKIKWnzeSD5L1GrEtfuPOreNBI=
 		</data>
+		<key>Resources/CryptoSwift_CryptoSwiftResources.bundle/Contents/Info.plist</key>
+		<data>
+		+pkumdvYQ8VqO7IVD80U99alFXc=
+		</data>
+		<key>Resources/CryptoSwift_CryptoSwiftResources.bundle/Contents/Resources/PrivacyInfo.xcprivacy</key>
+		<data>
+		ucg9pita0v8d353x3NuGfxweQYU=
+		</data>
 		<key>Resources/off.wav</key>
 		<data>
 		irGXCFb3Aujxql5D9lJWcSBtq1U=
@@ -27,10 +35,10 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			JFgJCBcJweSwnBF0R6oVOO2r0lk=
+			uU5n6VkjMjFMmrHuF/oOBXAyTFQ=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"245809081709c1e4b09c117447aa1538edabd259"</string>
+			<string>cdhash H"b94e67e9592332314c9ab1ee17fa0e0570324c54"</string>
 		</dict>
 		<key>MacOS/__preview.dylib</key>
 		<dict>
@@ -53,6 +61,20 @@
 			<key>hash2</key>
 			<data>
 			OAmOPqrVvn5AFlg637277/DqDphiyMZcrz8omm482Tg=
+			</data>
+		</dict>
+		<key>Resources/CryptoSwift_CryptoSwiftResources.bundle/Contents/Info.plist</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			nK9RuZyMmW6c+qqXWJ+7L7u/sKcJvUSriQFJCa8D9YM=
+			</data>
+		</dict>
+		<key>Resources/CryptoSwift_CryptoSwiftResources.bundle/Contents/Resources/PrivacyInfo.xcprivacy</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			Uh6274Qwdz5cAQ4YOP6d2PpdYre3bRzqjX2NqtyxROI=
 			</data>
 		</dict>
 		<key>Resources/off.wav</key>

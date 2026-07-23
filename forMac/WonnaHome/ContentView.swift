@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import AVFoundation
+import Charts
 
 extension Color {
     init?(hex: String) {
@@ -582,6 +583,8 @@ struct VacuumRow: View {
 
 struct ScaleRow: View {
     let scale: ScaleDevice
+    let weeklyMeasurements: [ScaleMeasurement]
+    let weeklyStats: ScaleWeeklyStats?
     let onDelete: () -> Void
 
     private var lastUpdateText: String {
@@ -642,6 +645,36 @@ struct ScaleRow: View {
             .padding(.vertical, 6)
             .background(Color.white.opacity(0.05))
             .cornerRadius(10)
+
+            if let stats = weeklyStats {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 4) {
+                        Text("Haftalık Trend")
+                            .font(.custom("Avenir-Heavy", size: 12))
+                            .foregroundColor(.white.opacity(0.7))
+                        Spacer()
+                        if let delta = stats.deltaFromPrevious {
+                            Text((delta >= 0 ? "▲ " : "▼ ") + String(format: "%.1f kg", abs(delta)))
+                                .font(.custom("Avenir-Heavy", size: 11))
+                                .foregroundColor(delta > 0 ? .orange : (delta < 0 ? .green : .white.opacity(0.5)))
+                        }
+                    }
+
+                    WeightTrendChart(measurements: weeklyMeasurements)
+                        .frame(height: 90)
+
+                    HStack {
+                        statLabel("Ort.", String(format: "%.1f kg", stats.average))
+                        Spacer()
+                        statLabel("Min", String(format: "%.1f kg", stats.minimum))
+                        Spacer()
+                        statLabel("Maks", String(format: "%.1f kg", stats.maximum))
+                        Spacer()
+                        statLabel("Ölçüm", "\(stats.count)")
+                    }
+                }
+                .padding(.top, 2)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -650,6 +683,130 @@ struct ScaleRow: View {
         .contextMenu {
             Button("Sil", role: .destructive, action: onDelete)
         }
+    }
+
+    private func statLabel(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 1) {
+            Text(value)
+                .font(.custom("Avenir-Heavy", size: 12))
+                .foregroundColor(.white.opacity(0.85))
+            Text(title)
+                .font(.custom("Avenir", size: 9))
+                .foregroundColor(.white.opacity(0.45))
+        }
+    }
+}
+
+// Single-series weight trend — no legend needed (the section title above already
+// names it). Thin 2pt rounded line, ≥8pt point markers, a subtle area fill fading to
+// the surface, recessive axes. One hue throughout; color never carries a second
+// meaning here so no categorical/CVD concerns apply.
+struct WeightTrendChart: View {
+    let measurements: [ScaleMeasurement]
+    private let lineColor = Color(red: 0.40, green: 0.78, blue: 0.98)
+
+    @State private var hovered: ScaleMeasurement?
+
+    var body: some View {
+        Chart(measurements) { entry in
+            AreaMark(
+                x: .value("Tarih", entry.date),
+                y: .value("Kilo", entry.weightKg)
+            )
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [lineColor.opacity(0.28), lineColor.opacity(0)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .interpolationMethod(.monotone)
+
+            LineMark(
+                x: .value("Tarih", entry.date),
+                y: .value("Kilo", entry.weightKg)
+            )
+            .foregroundStyle(lineColor)
+            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .interpolationMethod(.monotone)
+
+            PointMark(
+                x: .value("Tarih", entry.date),
+                y: .value("Kilo", entry.weightKg)
+            )
+            .foregroundStyle(lineColor)
+            .symbolSize(hovered?.id == entry.id ? 70 : 28)
+
+            if let hovered, hovered.id == entry.id {
+                RuleMark(x: .value("Tarih", hovered.date))
+                    .foregroundStyle(Color.white.opacity(0.25))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    .annotation(position: .top, alignment: .center, spacing: 6) {
+                        hoverTooltip(hovered)
+                    }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing) { _ in
+                AxisGridLine().foregroundStyle(Color.white.opacity(0.08))
+                AxisValueLabel().foregroundStyle(Color.white.opacity(0.4)).font(.system(size: 9))
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .day)) { _ in
+                AxisValueLabel(format: .dateTime.weekday(.narrow)).foregroundStyle(Color.white.opacity(0.4)).font(.system(size: 9))
+            }
+        }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle()
+                    .fill(Color.clear)
+                    .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let location):
+                            hovered = nearestMeasurement(atX: location.x, proxy: proxy, geometry: geometry)
+                        case .ended:
+                            hovered = nil
+                        }
+                    }
+            }
+        }
+    }
+
+    private func nearestMeasurement(atX x: CGFloat, proxy: ChartProxy, geometry: GeometryProxy) -> ScaleMeasurement? {
+        guard !measurements.isEmpty, let plotFrame = proxy.plotFrame else { return nil }
+        let originX = geometry[plotFrame].origin.x
+        guard let date: Date = proxy.value(atX: x - originX) else { return nil }
+        return measurements.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+    }
+
+    @ViewBuilder
+    private func hoverTooltip(_ entry: ScaleMeasurement) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(entry.date, format: .dateTime.day().month(.abbreviated).hour().minute())
+                .font(.custom("Avenir-Heavy", size: 10))
+                .foregroundColor(.white.opacity(0.55))
+            Text(String(format: "%.1f kg", entry.weightKg))
+                .font(.custom("Avenir-Heavy", size: 13))
+                .foregroundColor(.white)
+            HStack(spacing: 8) {
+                if let hr = entry.heartRateBpm {
+                    Text("♥︎ \(hr) bpm")
+                        .font(.custom("Avenir", size: 10))
+                        .foregroundColor(.white.opacity(0.7))
+                }
+                if let imp = entry.impedanceOhm {
+                    Text(String(format: "%.0f Ω", imp))
+                        .font(.custom("Avenir", size: 10))
+                        .foregroundColor(.white.opacity(0.7))
+                }
+            }
+        }
+        .padding(8)
+        .background(Color.black.opacity(0.85))
+        .cornerRadius(8)
+        .fixedSize()
     }
 }
 
@@ -1320,7 +1477,12 @@ struct ContentView: View {
                             VStack(spacing: 14) {
                                 VStack(spacing: 10) {
                                     ForEach(scaleService.scales) { scale in
-                                        ScaleRow(scale: scale, onDelete: { scaleService.removeScale(mac: scale.mac) })
+                                        ScaleRow(
+                                            scale: scale,
+                                            weeklyMeasurements: scaleService.weeklyMeasurements(for: scale.mac),
+                                            weeklyStats: scaleService.weeklyStats(for: scale.mac),
+                                            onDelete: { scaleService.removeScale(mac: scale.mac) }
+                                        )
                                     }
                                 }
 

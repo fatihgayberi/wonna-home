@@ -58,13 +58,39 @@ struct ScaleDevice: Identifiable, Codable, Equatable {
     }
 }
 
+struct ScaleMeasurement: Identifiable, Codable {
+    var id = UUID()
+    var date: Date
+    var weightKg: Double
+    var impedanceOhm: Double?
+    var heartRateBpm: Int?
+}
+
+struct ScaleWeeklyStats {
+    let average: Double
+    let minimum: Double
+    let maximum: Double
+    let deltaFromPrevious: Double?
+    let count: Int
+}
+
 final class ScaleService: NSObject, ObservableObject, CBCentralManagerDelegate {
     @Published var scales: [ScaleDevice] = []
     @Published var statusMessage: String = ""
+    @Published var history: [String: [ScaleMeasurement]] = [:]
 
     private var manager: CBCentralManager!
     private let defaults = UserDefaults.standard
     private let scalesKey = "scales"
+    private let historyKey = "scaleHistory"
+
+    // A weigh-in streams several BLE packets over a few seconds while the reading
+    // converges; committing to history on every packet would flood it with near-
+    // duplicates. Instead each new weight (re)starts a short timer per scale and only
+    // the last value once packets stop arriving — i.e. once the person steps off — gets
+    // recorded, so each weigh-in session yields exactly one history entry.
+    private var historyCommitTimers: [String: Timer] = [:]
+    private let historyCommitDelay: TimeInterval = 3.0
 
     // Xiaomi hides the real BLE MAC behind CoreBluetooth's per-app peripheral.identifier
     // (privacy), but this scale conveniently echoes its own real MAC in-band on some
@@ -78,6 +104,7 @@ final class ScaleService: NSObject, ObservableObject, CBCentralManagerDelegate {
     override init() {
         super.init()
         load()
+        loadHistory()
         manager = CBCentralManager(delegate: self, queue: nil)
     }
 
@@ -89,6 +116,49 @@ final class ScaleService: NSObject, ObservableObject, CBCentralManagerDelegate {
             device.beaconKey = KeychainService.loadToken(for: device.mac, service: KeychainService.scaleService) ?? ""
             return device
         }
+    }
+
+    private func loadHistory() {
+        guard let data = defaults.data(forKey: historyKey),
+              let decoded = try? JSONDecoder().decode([String: [ScaleMeasurement]].self, from: data) else { return }
+        history = decoded
+    }
+
+    private func saveHistory() {
+        if let data = try? JSONEncoder().encode(history) {
+            defaults.set(data, forKey: historyKey)
+        }
+    }
+
+    // Last 7 days of history for a scale, oldest first.
+    func weeklyMeasurements(for mac: String) -> [ScaleMeasurement] {
+        let cutoff = Date().addingTimeInterval(-7 * 24 * 3600)
+        return (history[mac] ?? [])
+            .filter { $0.date >= cutoff }
+            .sorted { $0.date < $1.date }
+    }
+
+    func weeklyStats(for mac: String) -> ScaleWeeklyStats? {
+        let entries = weeklyMeasurements(for: mac)
+        guard !entries.isEmpty else { return nil }
+        let weights = entries.map(\.weightKg)
+        let allForScale = (history[mac] ?? []).sorted { $0.date < $1.date }
+        let previous = allForScale.last(where: { $0.date < (entries.first?.date ?? .distantPast) })
+
+        return ScaleWeeklyStats(
+            average: weights.reduce(0, +) / Double(weights.count),
+            minimum: weights.min() ?? 0,
+            maximum: weights.max() ?? 0,
+            deltaFromPrevious: previous.map { (entries.last?.weightKg ?? 0) - $0.weightKg },
+            count: entries.count
+        )
+    }
+
+    private func commitHistoryEntry(mac: String) {
+        guard let scale = scales.first(where: { $0.mac == mac }), let weight = scale.weightKg else { return }
+        let entry = ScaleMeasurement(date: Date(), weightKg: weight, impedanceOhm: scale.impedanceOhm, heartRateBpm: scale.heartRateBpm)
+        history[mac, default: []].append(entry)
+        saveHistory()
     }
 
     private func save() {
@@ -257,10 +327,12 @@ final class ScaleService: NSObject, ObservableObject, CBCentralManagerDelegate {
         let impedanceRaw = value >> 18
 
         DispatchQueue.main.async {
+            let mac = self.scales[scaleIndex].mac
             self.scales[scaleIndex].isOnline = true
             self.scales[scaleIndex].lastUpdate = Date()
             if massRaw != 0 {
                 self.scales[scaleIndex].weightKg = Double(massRaw) / 10.0
+                self.armHistoryCommit(mac: mac)
             }
             if heartRateRaw > 0 && heartRateRaw < 127 {
                 self.scales[scaleIndex].heartRateBpm = Int(heartRateRaw) + 50
@@ -270,6 +342,15 @@ final class ScaleService: NSObject, ObservableObject, CBCentralManagerDelegate {
             }
             self.statusMessage = "Ölçüm alındı ⚖️"
         }
+    }
+
+    private func armHistoryCommit(mac: String) {
+        historyCommitTimers[mac]?.invalidate()
+        let timer = Timer(timeInterval: historyCommitDelay, repeats: false) { [weak self] _ in
+            self?.commitHistoryEntry(mac: mac)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        historyCommitTimers[mac] = timer
     }
 }
 
