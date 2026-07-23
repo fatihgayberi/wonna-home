@@ -132,32 +132,12 @@ struct BulbRow: View {
                     Text("\(bulb.ip) · \(bulb.kind.displayName) · \(bulb.isOn ? "On" : "Off")")
                         .font(.custom("Avenir", size: 12))
                         .foregroundColor(.white.opacity(0.6))
+                        .lineLimit(1)
                 }
             }
+            .layoutPriority(1)
 
-            Spacer()
-
-            HexColorField(color: $selectedColor)
-                .padding(.trailing, 4)
-
-            ColorPicker("", selection: $selectedColor, supportsOpacity: false)
-                .labelsHidden()
-                .frame(width: 28)
-                .onAppear {
-                    isSyncingColor = true
-                    selectedColor = bulb.color
-                }
-                .onChange(of: selectedColor) { _, newColor in
-                    if isSyncingColor {
-                        isSyncingColor = false
-                        return
-                    }
-                    colorDebounceTask?.cancel()
-                    let task = DispatchWorkItem { onColorChange(bulb, newColor) }
-                    colorDebounceTask = task
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: task)
-                }
-                .padding(.trailing, 8)
+            Spacer(minLength: 8)
 
             Button(action: {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.3)) {
@@ -177,6 +157,30 @@ struct BulbRow: View {
                     .scaleEffect(scale)
             }
             .buttonStyle(PlainButtonStyle())
+        }
+
+        HStack(spacing: 8) {
+            HexColorField(color: $selectedColor)
+
+            ColorPicker("", selection: $selectedColor, supportsOpacity: false)
+                .labelsHidden()
+                .frame(width: 28)
+                .onAppear {
+                    isSyncingColor = true
+                    selectedColor = bulb.color
+                }
+                .onChange(of: selectedColor) { _, newColor in
+                    if isSyncingColor {
+                        isSyncingColor = false
+                        return
+                    }
+                    colorDebounceTask?.cancel()
+                    let task = DispatchWorkItem { onColorChange(bulb, newColor) }
+                    colorDebounceTask = task
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: task)
+                }
+
+            Spacer()
         }
 
         HStack(spacing: 8) {

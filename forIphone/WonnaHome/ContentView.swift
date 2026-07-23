@@ -23,7 +23,9 @@ extension Color {
 
 struct HexColorField: View {
     @Binding var color: Color
+    var onFocusChange: ((Bool) -> Void)? = nil
     @State private var text: String = ""
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         TextField("#RRGGBB", text: $text)
@@ -35,9 +37,13 @@ struct HexColorField: View {
             .padding(.vertical, 4)
             .background(Color.white.opacity(0.1))
             .cornerRadius(6)
+            .focused($isFocused)
             .onAppear { text = color.toHex() }
             .onChange(of: color) { _, newColor in
                 text = newColor.toHex()
+            }
+            .onChange(of: isFocused) { _, focused in
+                onFocusChange?(focused)
             }
             .onSubmit {
                 if let parsed = Color(hex: text) {
@@ -82,6 +88,7 @@ struct BulbRow: View {
     let onRename: (Bulb, String) -> Void
     let onBrightnessChange: (Bulb, Int) -> Void
     let onReconnect: (Bulb) -> Void
+    var onColorFieldFocusChange: ((Bool) -> Void)? = nil
 
     @State private var isReconnecting = false
 
@@ -136,32 +143,12 @@ struct BulbRow: View {
                     Text("\(bulb.ip) · \(bulb.kind.displayName) · \(bulb.isOn ? "On" : "Off")")
                         .font(.custom("Avenir", size: 12))
                         .foregroundColor(.white.opacity(0.6))
+                        .lineLimit(1)
                 }
             }
+            .layoutPriority(1)
 
-            Spacer()
-
-            HexColorField(color: $selectedColor)
-                .padding(.trailing, 4)
-
-            ColorPicker("", selection: $selectedColor, supportsOpacity: false)
-                .labelsHidden()
-                .frame(width: 28)
-                .onAppear {
-                    isSyncingColor = true
-                    selectedColor = bulb.color
-                }
-                .onChange(of: selectedColor) { _, newColor in
-                    if isSyncingColor {
-                        isSyncingColor = false
-                        return
-                    }
-                    colorDebounceTask?.cancel()
-                    let task = DispatchWorkItem { onColorChange(bulb, newColor) }
-                    colorDebounceTask = task
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: task)
-                }
-                .padding(.trailing, 8)
+            Spacer(minLength: 8)
 
             Button(action: {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.3)) {
@@ -181,6 +168,30 @@ struct BulbRow: View {
                     .scaleEffect(scale)
             }
             .buttonStyle(PlainButtonStyle())
+        }
+
+        HStack(spacing: 8) {
+            HexColorField(color: $selectedColor, onFocusChange: onColorFieldFocusChange)
+
+            ColorPicker("", selection: $selectedColor, supportsOpacity: false)
+                .labelsHidden()
+                .frame(width: 28)
+                .onAppear {
+                    isSyncingColor = true
+                    selectedColor = bulb.color
+                }
+                .onChange(of: selectedColor) { _, newColor in
+                    if isSyncingColor {
+                        isSyncingColor = false
+                        return
+                    }
+                    colorDebounceTask?.cancel()
+                    let task = DispatchWorkItem { onColorChange(bulb, newColor) }
+                    colorDebounceTask = task
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: task)
+                }
+
+            Spacer()
         }
 
         HStack(spacing: 8) {
@@ -1128,81 +1139,102 @@ struct ContentView: View {
                 }
                 .padding(.bottom, 12)
 
-                if viewModel.bulbs.isEmpty {
-                    Spacer()
-                    Text(viewModel.isScanning ? "Scanning for bulbs..." : "No bulbs found")
-                        .font(.custom("Avenir", size: 15))
-                        .foregroundColor(.white.opacity(0.7))
-                    Spacer()
-                } else {
+                ScrollViewReader { scrollProxy in
                     ScrollView {
-                        VStack(spacing: 10) {
-                            ForEach(viewModel.bulbs) { bulb in
-                                BulbRow(bulb: bulb, onToggle: toggle, onColorChange: changeColor, onRename: rename, onBrightnessChange: changeBrightness, onReconnect: reconnect)
-                            }
-                        }
-                    }
-
-                    HStack(spacing: 12) {
-                        Button(action: turnAllOff) {
-                            Text("Tümünü Kapat")
-                                .font(.custom("Avenir-Heavy", size: 14))
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 40)
-                                .background(Color.red)
-                                .foregroundColor(.white)
-                                .cornerRadius(20)
-                        }
-                        .buttonStyle(PlainButtonStyle())
-
-                        Button(action: turnAllOn) {
-                            Text("Tümünü Aç")
-                                .font(.custom("Avenir-Heavy", size: 14))
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 40)
-                                .background(Color.green)
-                                .foregroundColor(.white)
-                                .cornerRadius(20)
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                    }
-                    .padding(.top, 12)
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Hızlı Eylemler")
-                            .font(.custom("Avenir-Heavy", size: 14))
-                            .foregroundColor(.white.opacity(0.8))
-                        Spacer()
-                        Button(action: { editorMode = .new }) {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 18))
-                                .foregroundColor(.white)
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                    }
-
-                    if viewModel.quickActions.isEmpty {
-                        Text("Henüz hızlı eylem yok. + ile ekle.")
-                            .font(.custom("Avenir", size: 12))
-                            .foregroundColor(.white.opacity(0.5))
-                    } else {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                ForEach(viewModel.quickActions) { action in
-                                    QuickActionButton(
-                                        action: action,
-                                        onRun: { runQuickAction(action) },
-                                        onEdit: { editorMode = .edit(action) },
-                                        onDelete: { viewModel.deleteQuickAction(id: action.id) }
+                        // Everything lives in this one scroll region (not just the bulb list) so
+                        // there's enough slack to actually scroll a focused row above the keyboard —
+                        // a small ScrollView boxed in between fixed siblings above/below has nowhere
+                        // to grow into when the keyboard eats a third of the screen.
+                        if viewModel.bulbs.isEmpty {
+                            Text(viewModel.isScanning ? "Scanning for bulbs..." : "No bulbs found")
+                                .font(.custom("Avenir", size: 15))
+                                .foregroundColor(.white.opacity(0.7))
+                                .padding(.top, 60)
+                        } else {
+                            VStack(spacing: 10) {
+                                ForEach(viewModel.bulbs) { bulb in
+                                    BulbRow(
+                                        bulb: bulb,
+                                        onToggle: toggle,
+                                        onColorChange: changeColor,
+                                        onRename: rename,
+                                        onBrightnessChange: changeBrightness,
+                                        onReconnect: reconnect,
+                                        onColorFieldFocusChange: { focused in
+                                            guard focused else { return }
+                                            // Wait for the keyboard's own show animation so we scroll to the final, post-keyboard position.
+                                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                                                withAnimation { scrollProxy.scrollTo(bulb.ip, anchor: .center) }
+                                            }
+                                        }
                                     )
+                                    .id(bulb.ip)
+                                }
+                            }
+
+                            HStack(spacing: 12) {
+                                Button(action: turnAllOff) {
+                                    Text("Tümünü Kapat")
+                                        .font(.custom("Avenir-Heavy", size: 14))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 40)
+                                        .background(Color.red)
+                                        .foregroundColor(.white)
+                                        .cornerRadius(20)
+                                }
+                                .buttonStyle(PlainButtonStyle())
+
+                                Button(action: turnAllOn) {
+                                    Text("Tümünü Aç")
+                                        .font(.custom("Avenir-Heavy", size: 14))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 40)
+                                        .background(Color.green)
+                                        .foregroundColor(.white)
+                                        .cornerRadius(20)
+                                }
+                                .buttonStyle(PlainButtonStyle())
+                            }
+                            .padding(.top, 12)
+                        }
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Hızlı Eylemler")
+                                    .font(.custom("Avenir-Heavy", size: 14))
+                                    .foregroundColor(.white.opacity(0.8))
+                                Spacer()
+                                Button(action: { editorMode = .new }) {
+                                    Image(systemName: "plus.circle.fill")
+                                        .font(.system(size: 18))
+                                        .foregroundColor(.white)
+                                }
+                                .buttonStyle(PlainButtonStyle())
+                            }
+
+                            if viewModel.quickActions.isEmpty {
+                                Text("Henüz hızlı eylem yok. + ile ekle.")
+                                    .font(.custom("Avenir", size: 12))
+                                    .foregroundColor(.white.opacity(0.5))
+                            } else {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 10) {
+                                        ForEach(viewModel.quickActions) { action in
+                                            QuickActionButton(
+                                                action: action,
+                                                onRun: { runQuickAction(action) },
+                                                onEdit: { editorMode = .edit(action) },
+                                                onDelete: { viewModel.deleteQuickAction(id: action.id) }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
+                        .padding(.top, 18)
+                        .padding(.bottom, 20)
                     }
                 }
-                .padding(.top, 18)
                 } else {
                     HStack {
                         Text("Süpürgeler")
