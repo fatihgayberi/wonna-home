@@ -177,6 +177,14 @@ enum MiioService {
         guard let response = send(ip: ip, token: token, method: "get_properties", params: paramsArray) else { return nil }
         return response["result"] as? [[String: Any]]
     }
+
+    @discardableResult
+    static func setProperty(ip: String, token: String, siid: Int, piid: Int, value: Any) -> Bool {
+        let payload: [[String: Any]] = [["did": "\(siid)-\(piid)", "siid": siid, "piid": piid, "value": value]]
+        guard let response = send(ip: ip, token: token, method: "set_properties", params: payload) else { return false }
+        guard let results = response["result"] as? [[String: Any]], let code = results.first?["code"] as? Int else { return false }
+        return code == 0
+    }
 }
 
 private extension Data {

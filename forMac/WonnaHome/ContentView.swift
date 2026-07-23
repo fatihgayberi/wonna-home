@@ -409,6 +409,26 @@ enum QuickActionEditorMode: Identifiable {
     }
 }
 
+// Confirmed direction: 1 = Sağ (Right), 2 = İleri (Forward). 3/4 had no observed
+// effect when tested against the real device, so they stay unlabeled/dashed until
+// someone confirms what (if anything) they do.
+private struct VacuumDirectionButton: View {
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(.white)
+                .frame(width: 40, height: 40)
+                .background(Color.white.opacity(0.14))
+                .clipShape(Circle())
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+}
+
 struct VacuumRow: View {
     let vacuum: VacuumDevice
     let onRefresh: () -> Void
@@ -416,6 +436,9 @@ struct VacuumRow: View {
     let onStop: () -> Void
     let onHome: () -> Void
     let onDelete: () -> Void
+    let onFanSpeedChange: (VacuumFanSpeed) -> Void
+    let onWaterLevelChange: (VacuumWaterLevel) -> Void
+    let onDirection: (VacuumDirection) -> Void
 
     var body: some View {
         VStack(spacing: 10) {
@@ -454,6 +477,45 @@ struct VacuumRow: View {
                 .padding(.leading, 8)
             }
 
+            if let stats = vacuum.cleanStatsSummary {
+                Text(stats)
+                    .font(.custom("Avenir", size: 11))
+                    .foregroundColor(.white.opacity(0.5))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack(spacing: 6) {
+                ForEach(VacuumFanSpeed.allCases, id: \.self) { speed in
+                    let isSelected = vacuum.fanSpeed == speed.rawValue
+                    Button(action: { onFanSpeedChange(speed) }) {
+                        Text(speed.title)
+                            .font(.custom("Avenir-Heavy", size: 11))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 26)
+                            .background(isSelected ? Color.white.opacity(0.9) : Color.white.opacity(0.1))
+                            .foregroundColor(isSelected ? .black : .white)
+                            .cornerRadius(13)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+            }
+
+            HStack(spacing: 6) {
+                ForEach(VacuumWaterLevel.allCases, id: \.self) { level in
+                    let isSelected = vacuum.waterLevel == level.rawValue
+                    Button(action: { onWaterLevelChange(level) }) {
+                        Text("💧 " + level.title)
+                            .font(.custom("Avenir-Heavy", size: 11))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 26)
+                            .background(isSelected ? Color.white.opacity(0.9) : Color.white.opacity(0.1))
+                            .foregroundColor(isSelected ? .black : .white)
+                            .cornerRadius(13)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+            }
+
             HStack(spacing: 10) {
                 Button(action: onStart) {
                     Label("Başlat", systemImage: "play.fill")
@@ -488,6 +550,21 @@ struct VacuumRow: View {
                 }
                 .buttonStyle(PlainButtonStyle())
             }
+
+            ZStack {
+                Circle()
+                    .fill(Color.white.opacity(0.04))
+                    .frame(width: 110, height: 96)
+
+                VacuumDirectionButton(systemImage: "arrow.up", action: { onDirection(.forward) })
+                    .offset(y: -28)
+                VacuumDirectionButton(systemImage: "arrow.left", action: { onDirection(.left) })
+                    .offset(x: -32, y: 24)
+                VacuumDirectionButton(systemImage: "arrow.right", action: { onDirection(.right) })
+                    .offset(x: 32, y: 24)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -1056,7 +1133,10 @@ struct ContentView: View {
                                             onStart: { vacuumService.startCleaning(vacuum) },
                                             onStop: { vacuumService.stopCleaning(vacuum) },
                                             onHome: { vacuumService.returnHome(vacuum) },
-                                            onDelete: { vacuumService.removeVacuum(ip: vacuum.ip) }
+                                            onDelete: { vacuumService.removeVacuum(ip: vacuum.ip) },
+                                            onFanSpeedChange: { speed in vacuumService.setFanSpeed(vacuum, speed: speed) },
+                                            onWaterLevelChange: { level in vacuumService.setWaterLevel(vacuum, level: level) },
+                                            onDirection: { direction in vacuumService.sendDirection(vacuum, direction: direction) }
                                         )
                                     }
                                 }
