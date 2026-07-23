@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		017E51E862BEBB2165553EFA /* GameControllerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A275DBEAB82C3899A3E6DBF /* GameControllerService.swift */; };
 		156F833243641748D600C360 /* DriveSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6730C6DD765B1EEEEE1C577C /* DriveSyncService.swift */; };
 		1702C166C03F28C7EA6D6C57 /* MiioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDA8A19ECEC781F3C2D75A9C /* MiioService.swift */; };
 		7441B9C5C634E9E7EC84D289 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1328E39382843798A729B88 /* ContentView.swift */; };
@@ -26,6 +27,7 @@
 		35908C9353B7825A54E18F4F /* YeelightService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YeelightService.swift; sourceTree = "<group>"; };
 		3F438A186B410C8028A174C9 /* BulbService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulbService.swift; sourceTree = "<group>"; };
 		4BC5C1FA6EAA58B2989E3FF0 /* VacuumService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VacuumService.swift; sourceTree = "<group>"; };
+		5A275DBEAB82C3899A3E6DBF /* GameControllerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameControllerService.swift; sourceTree = "<group>"; };
 		6730C6DD765B1EEEEE1C577C /* DriveSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveSyncService.swift; sourceTree = "<group>"; };
 		6D55F41216690BB4F5E525E0 /* WonnaHomeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WonnaHomeApp.swift; sourceTree = "<group>"; };
 		A1328E39382843798A729B88 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -45,6 +47,7 @@
 				3F438A186B410C8028A174C9 /* BulbService.swift */,
 				A1328E39382843798A729B88 /* ContentView.swift */,
 				6730C6DD765B1EEEEE1C577C /* DriveSyncService.swift */,
+				5A275DBEAB82C3899A3E6DBF /* GameControllerService.swift */,
 				BB5F38A93B68BD631F85D6EA /* KeychainService.swift */,
 				BDA8A19ECEC781F3C2D75A9C /* MiioService.swift */,
 				066927F3363504D019D61AA6 /* off.wav */,
@@ -148,6 +151,7 @@
 				C13AD4A2EDC6F8928B57F8C5 /* BulbService.swift in Sources */,
 				7441B9C5C634E9E7EC84D289 /* ContentView.swift in Sources */,
 				156F833243641748D600C360 /* DriveSyncService.swift in Sources */,
+				017E51E862BEBB2165553EFA /* GameControllerService.swift in Sources */,
 				83FC5889A911B0E89CE0DD04 /* KeychainService.swift in Sources */,
 				1702C166C03F28C7EA6D6C57 /* MiioService.swift in Sources */,
 				F5F44DFA9631313249D7CDF7 /* VacuumService.swift in Sources */,

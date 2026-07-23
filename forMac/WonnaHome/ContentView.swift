@@ -768,6 +768,7 @@ struct ContentView: View {
     @StateObject private var viewModel: BulbService
     @StateObject private var soundPlayer = SoundPlayer()
     @StateObject private var vacuumService = VacuumService()
+    @StateObject private var gameControllerService = GameControllerService()
     @State private var editorMode: QuickActionEditorMode?
     @State private var selectedTab: AppTab = .light
     @State private var showingAddVacuum = false
@@ -1107,6 +1108,11 @@ struct ContentView: View {
                             .font(.custom("Avenir-Heavy", size: 14))
                             .foregroundColor(.white.opacity(0.8))
                         Spacer()
+                        if gameControllerService.isConnected {
+                            Label(gameControllerService.controllerName, systemImage: "gamecontroller.fill")
+                                .font(.custom("Avenir", size: 11))
+                                .foregroundColor(.green)
+                        }
                         Button(action: { showingAddVacuum = true }) {
                             Image(systemName: "plus.circle.fill")
                                 .font(.system(size: 18))
@@ -1115,6 +1121,12 @@ struct ContentView: View {
                         .buttonStyle(PlainButtonStyle())
                     }
                     .padding(.top, 4)
+                    .onAppear {
+                        gameControllerService.onDirection = { direction in
+                            guard let vacuum = vacuumService.vacuums.first else { return }
+                            vacuumService.sendDirection(vacuum, direction: direction)
+                        }
+                    }
 
                     if vacuumService.vacuums.isEmpty {
                         Spacer()
