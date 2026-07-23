@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import AVFoundation
+import Charts
 
 extension Color {
     init?(hex: String) {
@@ -664,6 +665,285 @@ struct BulbAddForm: View {
     }
 }
 
+struct ScaleRow: View {
+    let scale: ScaleDevice
+    let weeklyMeasurements: [ScaleMeasurement]
+    let weeklyStats: ScaleWeeklyStats?
+    let onDelete: () -> Void
+
+    private var lastUpdateText: String {
+        guard let date = scale.lastUpdate else { return "Henüz ölçüm yok" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        return formatter.localizedString(for: date, relativeTo: Date())
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(scale.name)
+                        .font(.custom("Avenir-Heavy", size: 15))
+                        .foregroundColor(.white)
+                    Text("\(scale.mac) · \(lastUpdateText)")
+                        .font(.custom("Avenir", size: 12))
+                        .foregroundColor(.white.opacity(0.6))
+                }
+                Spacer()
+                Circle()
+                    .fill(scale.isOnline ? Color.green : Color.gray)
+                    .frame(width: 10, height: 10)
+            }
+
+            HStack(spacing: 16) {
+                VStack(spacing: 2) {
+                    Text(scale.weightKg.map { String(format: "%.1f", $0) } ?? "—")
+                        .font(.custom("Avenir-Heavy", size: 24))
+                        .foregroundColor(.white)
+                    Text("kg")
+                        .font(.custom("Avenir", size: 11))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                .frame(maxWidth: .infinity)
+
+                VStack(spacing: 2) {
+                    Text(scale.heartRateBpm.map { "\($0)" } ?? "—")
+                        .font(.custom("Avenir-Heavy", size: 24))
+                        .foregroundColor(.white)
+                    Text("bpm")
+                        .font(.custom("Avenir", size: 11))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                .frame(maxWidth: .infinity)
+
+                VStack(spacing: 2) {
+                    Text(scale.impedanceOhm.map { String(format: "%.0f", $0) } ?? "—")
+                        .font(.custom("Avenir-Heavy", size: 24))
+                        .foregroundColor(.white)
+                    Text("Ω")
+                        .font(.custom("Avenir", size: 11))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.vertical, 6)
+            .background(Color.white.opacity(0.05))
+            .cornerRadius(10)
+
+            if let stats = weeklyStats {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 4) {
+                        Text("Haftalık Trend")
+                            .font(.custom("Avenir-Heavy", size: 12))
+                            .foregroundColor(.white.opacity(0.7))
+                        Spacer()
+                        if let delta = stats.deltaFromPrevious {
+                            Text((delta >= 0 ? "▲ " : "▼ ") + String(format: "%.1f kg", abs(delta)))
+                                .font(.custom("Avenir-Heavy", size: 11))
+                                .foregroundColor(delta > 0 ? .orange : (delta < 0 ? .green : .white.opacity(0.5)))
+                        }
+                    }
+
+                    WeightTrendChart(measurements: weeklyMeasurements)
+                        .frame(height: 90)
+
+                    HStack {
+                        statLabel("Ort.", String(format: "%.1f kg", stats.average))
+                        Spacer()
+                        statLabel("Min", String(format: "%.1f kg", stats.minimum))
+                        Spacer()
+                        statLabel("Maks", String(format: "%.1f kg", stats.maximum))
+                        Spacer()
+                        statLabel("Ölçüm", "\(stats.count)")
+                    }
+                }
+                .padding(.top, 2)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color.white.opacity(0.08))
+        .cornerRadius(14)
+        .contextMenu {
+            Button("Sil", role: .destructive, action: onDelete)
+        }
+    }
+
+    private func statLabel(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 1) {
+            Text(value)
+                .font(.custom("Avenir-Heavy", size: 12))
+                .foregroundColor(.white.opacity(0.85))
+            Text(title)
+                .font(.custom("Avenir", size: 9))
+                .foregroundColor(.white.opacity(0.45))
+        }
+    }
+}
+
+// Single-series weight trend — no legend needed (the section title above already
+// names it). Thin 2pt rounded line, ≥8pt point markers, a subtle area fill fading to
+// the surface, recessive axes. Touch-and-drag (not hover — no pointer on iPhone)
+// scrubs the crosshair/tooltip.
+struct WeightTrendChart: View {
+    let measurements: [ScaleMeasurement]
+    private let lineColor = Color(red: 0.40, green: 0.78, blue: 0.98)
+
+    @State private var hovered: ScaleMeasurement?
+
+    var body: some View {
+        Chart(measurements) { entry in
+            AreaMark(
+                x: .value("Tarih", entry.date),
+                y: .value("Kilo", entry.weightKg)
+            )
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [lineColor.opacity(0.28), lineColor.opacity(0)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .interpolationMethod(.monotone)
+
+            LineMark(
+                x: .value("Tarih", entry.date),
+                y: .value("Kilo", entry.weightKg)
+            )
+            .foregroundStyle(lineColor)
+            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .interpolationMethod(.monotone)
+
+            PointMark(
+                x: .value("Tarih", entry.date),
+                y: .value("Kilo", entry.weightKg)
+            )
+            .foregroundStyle(lineColor)
+            .symbolSize(hovered?.id == entry.id ? 70 : 28)
+
+            if let hovered, hovered.id == entry.id {
+                RuleMark(x: .value("Tarih", hovered.date))
+                    .foregroundStyle(Color.white.opacity(0.25))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    .annotation(position: .top, alignment: .center, spacing: 6) {
+                        hoverTooltip(hovered)
+                    }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing) { _ in
+                AxisGridLine().foregroundStyle(Color.white.opacity(0.08))
+                AxisValueLabel().foregroundStyle(Color.white.opacity(0.4)).font(.system(size: 9))
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .day)) { _ in
+                AxisValueLabel(format: .dateTime.weekday(.narrow)).foregroundStyle(Color.white.opacity(0.4)).font(.system(size: 9))
+            }
+        }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle()
+                    .fill(Color.clear)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                hovered = nearestMeasurement(atX: value.location.x, proxy: proxy, geometry: geometry)
+                            }
+                            .onEnded { _ in hovered = nil }
+                    )
+            }
+        }
+    }
+
+    private func nearestMeasurement(atX x: CGFloat, proxy: ChartProxy, geometry: GeometryProxy) -> ScaleMeasurement? {
+        guard !measurements.isEmpty, let plotFrame = proxy.plotFrame else { return nil }
+        let originX = geometry[plotFrame].origin.x
+        guard let date: Date = proxy.value(atX: x - originX) else { return nil }
+        return measurements.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+    }
+
+    @ViewBuilder
+    private func hoverTooltip(_ entry: ScaleMeasurement) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(entry.date, format: .dateTime.day().month(.abbreviated).hour().minute())
+                .font(.custom("Avenir-Heavy", size: 10))
+                .foregroundColor(.white.opacity(0.55))
+            Text(String(format: "%.1f kg", entry.weightKg))
+                .font(.custom("Avenir-Heavy", size: 13))
+                .foregroundColor(.white)
+            HStack(spacing: 8) {
+                if let hr = entry.heartRateBpm {
+                    Text("♥︎ \(hr) bpm")
+                        .font(.custom("Avenir", size: 10))
+                        .foregroundColor(.white.opacity(0.7))
+                }
+                if let imp = entry.impedanceOhm {
+                    Text(String(format: "%.0f Ω", imp))
+                        .font(.custom("Avenir", size: 10))
+                        .foregroundColor(.white.opacity(0.7))
+                }
+            }
+        }
+        .padding(8)
+        .background(Color.black.opacity(0.85))
+        .cornerRadius(8)
+        .fixedSize()
+    }
+}
+
+struct ScaleAddForm: View {
+    let onSubmit: (String, String, String) -> Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String = ""
+    @State private var mac: String = ""
+    @State private var beaconKey: String = ""
+    @State private var errorMessage: String = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Tartı Ekle")
+                .font(.custom("Avenir-Heavy", size: 18))
+
+            Text("MAC ve beacon key, Xiaomi Cloud Tokens Extractor aracının çıktısındaki \"BLE KEY\" satırından alınır — bkz. VACUUM_SETUP.md.")
+                .font(.custom("Avenir", size: 11))
+                .foregroundColor(.secondary)
+
+            TextField("İsim (ör. Tartı)", text: $name)
+                .textFieldStyle(.roundedBorder)
+
+            TextField("MAC adresi (ör. F8:83:06:4C:D8:87)", text: $mac)
+                .textFieldStyle(.roundedBorder)
+
+            SecureField("Beacon Key (32 haneli hex)", text: $beaconKey)
+                .textFieldStyle(.roundedBorder)
+
+            if !errorMessage.isEmpty {
+                Text(errorMessage)
+                    .font(.custom("Avenir", size: 12))
+                    .foregroundColor(.red)
+            }
+
+            HStack {
+                Spacer()
+                Button("İptal") { dismiss() }
+                Button("Ekle") {
+                    if onSubmit(mac, beaconKey, name) {
+                        dismiss()
+                    } else {
+                        errorMessage = "MAC (AA:BB:CC:DD:EE:FF) ya da beacon key (32 haneli hex) geçersiz."
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .presentationDetents([.medium])
+    }
+}
+
 struct VacuumAddForm: View {
     let isConnecting: Bool
     let statusMessage: String
@@ -737,11 +1017,13 @@ struct VacuumAddForm: View {
 enum AppTab: CaseIterable {
     case light
     case vacuum
+    case scale
 
     var title: String {
         switch self {
         case .light: return "Light"
         case .vacuum: return "Vacuum"
+        case .scale: return "Scale"
         }
     }
 }
@@ -865,9 +1147,11 @@ struct ContentView: View {
     @StateObject private var viewModel: BulbService
     @StateObject private var soundPlayer = SoundPlayer()
     @StateObject private var vacuumService = VacuumService()
+    @StateObject private var scaleService = ScaleService()
     @State private var editorMode: QuickActionEditorMode?
     @State private var selectedTab: AppTab = .light
     @State private var showingAddVacuum = false
+    @State private var showingAddScale = false
     @State private var showingAddBulb = false
     @State private var driveFileIDInput = ""
     @State private var isSyncingBulbs = false
@@ -1235,7 +1519,7 @@ struct ContentView: View {
                         .padding(.bottom, 20)
                     }
                 }
-                } else {
+                } else if selectedTab == .vacuum {
                     HStack {
                         Text("Süpürgeler")
                             .font(.custom("Avenir-Heavy", size: 14))
@@ -1284,6 +1568,50 @@ struct ContentView: View {
                             .padding(.top, 10)
                         }
                     }
+                } else {
+                    HStack {
+                        Text("Tartılar")
+                            .font(.custom("Avenir-Heavy", size: 14))
+                            .foregroundColor(.white.opacity(0.8))
+                        Spacer()
+                        Button(action: { showingAddScale = true }) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 18))
+                                .foregroundColor(.white)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                    .padding(.top, 4)
+
+                    if scaleService.scales.isEmpty {
+                        Spacer()
+                        Text("Henüz tartı yok. + ile ekle.")
+                            .font(.custom("Avenir", size: 15))
+                            .foregroundColor(.white.opacity(0.7))
+                        Spacer()
+                    } else {
+                        ScrollView {
+                            VStack(spacing: 14) {
+                                VStack(spacing: 10) {
+                                    ForEach(scaleService.scales) { scale in
+                                        ScaleRow(
+                                            scale: scale,
+                                            weeklyMeasurements: scaleService.weeklyMeasurements(for: scale.mac),
+                                            weeklyStats: scaleService.weeklyStats(for: scale.mac),
+                                            onDelete: { scaleService.removeScale(mac: scale.mac) }
+                                        )
+                                    }
+                                }
+
+                                if !scaleService.statusMessage.isEmpty {
+                                    Text(scaleService.statusMessage)
+                                        .font(.custom("Avenir", size: 12))
+                                        .foregroundColor(.white.opacity(0.7))
+                                }
+                            }
+                            .padding(.top, 10)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 20)
@@ -1297,6 +1625,11 @@ struct ContentView: View {
         .sheet(isPresented: $showingAddVacuum) {
             VacuumAddForm(isConnecting: vacuumService.isConnecting, statusMessage: vacuumService.statusMessage) { ip, token, name in
                 vacuumService.addOrTestVacuum(ip: ip, token: token, name: name)
+            }
+        }
+        .sheet(isPresented: $showingAddScale) {
+            ScaleAddForm { mac, beaconKey, name in
+                scaleService.addScale(mac: mac, beaconKey: beaconKey, name: name)
             }
         }
         .sheet(isPresented: $showingAddBulb) {

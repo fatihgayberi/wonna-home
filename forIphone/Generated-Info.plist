@@ -18,6 +18,8 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Wonna Home, akıllı tartının ölçüm verilerini okumak için Bluetooth'a erişir.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Wonna Home, aynı Wi-Fi ağındaki ampulleri ve süpürgeyi bulup kontrol etmek için yerel ağa erişir.</string>
 	<key>UIApplicationSceneManifest</key>

@@ -10,8 +10,10 @@
 		156F833243641748D600C360 /* DriveSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6730C6DD765B1EEEEE1C577C /* DriveSyncService.swift */; };
 		1702C166C03F28C7EA6D6C57 /* MiioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDA8A19ECEC781F3C2D75A9C /* MiioService.swift */; };
 		7441B9C5C634E9E7EC84D289 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1328E39382843798A729B88 /* ContentView.swift */; };
+		76D747405FBEB6D83C591158 /* ScaleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EDEF2EF0AE0FD8B51BAC534 /* ScaleService.swift */; };
 		7E30B03244F24E9D824CA2E7 /* WonnaHomeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D55F41216690BB4F5E525E0 /* WonnaHomeApp.swift */; };
 		83FC5889A911B0E89CE0DD04 /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB5F38A93B68BD631F85D6EA /* KeychainService.swift */; };
+		953230A0A2961BCE8BEAE044 /* CryptoSwift in Frameworks */ = {isa = PBXBuildFile; productRef = E3A9D789FA82618105325160 /* CryptoSwift */; };
 		B0FBF4B4A46592476F0DD3D8 /* off.wav in Resources */ = {isa = PBXBuildFile; fileRef = 066927F3363504D019D61AA6 /* off.wav */; };
 		C13AD4A2EDC6F8928B57F8C5 /* BulbService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F438A186B410C8028A174C9 /* BulbService.swift */; };
 		D66B2710232671CF20ADAEBC /* on.wav in Resources */ = {isa = PBXBuildFile; fileRef = B4D1E5F78E8B4713D860BC64 /* on.wav */; };
@@ -26,6 +28,7 @@
 		35908C9353B7825A54E18F4F /* YeelightService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YeelightService.swift; sourceTree = "<group>"; };
 		3F438A186B410C8028A174C9 /* BulbService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulbService.swift; sourceTree = "<group>"; };
 		4BC5C1FA6EAA58B2989E3FF0 /* VacuumService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VacuumService.swift; sourceTree = "<group>"; };
+		5EDEF2EF0AE0FD8B51BAC534 /* ScaleService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScaleService.swift; sourceTree = "<group>"; };
 		6730C6DD765B1EEEEE1C577C /* DriveSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveSyncService.swift; sourceTree = "<group>"; };
 		6D55F41216690BB4F5E525E0 /* WonnaHomeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WonnaHomeApp.swift; sourceTree = "<group>"; };
 		A1328E39382843798A729B88 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -36,6 +39,17 @@
 		C211787E74E25A9CEE99B633 /* WonnaHome.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WonnaHome.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F715D15A690E95525E6D53BE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		3DF37B732BC4933F8AB5AB6E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				953230A0A2961BCE8BEAE044 /* CryptoSwift in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		5AC7096EA06CA2AED04688E4 /* WonnaHome */ = {
@@ -49,6 +63,7 @@
 				BDA8A19ECEC781F3C2D75A9C /* MiioService.swift */,
 				066927F3363504D019D61AA6 /* off.wav */,
 				B4D1E5F78E8B4713D860BC64 /* on.wav */,
+				5EDEF2EF0AE0FD8B51BAC534 /* ScaleService.swift */,
 				4BC5C1FA6EAA58B2989E3FF0 /* VacuumService.swift */,
 				A843FC80AC27D0457C091799 /* WizService.swift */,
 				6D55F41216690BB4F5E525E0 /* WonnaHomeApp.swift */,
@@ -82,6 +97,7 @@
 			buildPhases = (
 				74291A5C43BE572D712F6D11 /* Sources */,
 				09C74FCAC0958440429E54F6 /* Resources */,
+				3DF37B732BC4933F8AB5AB6E /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -89,6 +105,7 @@
 			);
 			name = WonnaHome;
 			packageProductDependencies = (
+				E3A9D789FA82618105325160 /* CryptoSwift */,
 			);
 			productName = WonnaHome;
 			productReference = C211787E74E25A9CEE99B633 /* WonnaHome.app */;
@@ -118,6 +135,9 @@
 			);
 			mainGroup = 5FEBA31DC6AAFF6789EC16F8;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F6C43C5A17E7960704BE6CBE /* XCRemoteSwiftPackageReference "CryptoSwift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9EA8E757AD71A4465D929748 /* Products */;
 			projectDirPath = "";
@@ -151,6 +171,7 @@
 				156F833243641748D600C360 /* DriveSyncService.swift in Sources */,
 				83FC5889A911B0E89CE0DD04 /* KeychainService.swift in Sources */,
 				1702C166C03F28C7EA6D6C57 /* MiioService.swift in Sources */,
+				76D747405FBEB6D83C591158 /* ScaleService.swift in Sources */,
 				F5F44DFA9631313249D7CDF7 /* VacuumService.swift in Sources */,
 				F6A8F42BF7E54519AAB486F2 /* WizService.swift in Sources */,
 				7E30B03244F24E9D824CA2E7 /* WonnaHomeApp.swift in Sources */,
@@ -352,6 +373,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F6C43C5A17E7960704BE6CBE /* XCRemoteSwiftPackageReference "CryptoSwift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/krzyzanowskim/CryptoSwift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.8.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E3A9D789FA82618105325160 /* CryptoSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F6C43C5A17E7960704BE6CBE /* XCRemoteSwiftPackageReference "CryptoSwift" */;
+			productName = CryptoSwift;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A0EA926B39548041DD726063 /* Project object */;
 }
