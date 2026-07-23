@@ -1,19 +1,20 @@
 import Foundation
 import Security
 
-// Stores vacuum miIO tokens in the macOS Keychain instead of UserDefaults.
-// UserDefaults-backed plists are plain text on disk and readable by any
-// process running as the same user; the Keychain encrypts entries at rest
-// and gates access per-app.
+// Stores device secrets (vacuum miIO tokens, scale beacon keys) in the macOS Keychain
+// instead of UserDefaults. UserDefaults-backed plists are plain text on disk and
+// readable by any process running as the same user; the Keychain encrypts entries at
+// rest and gates access per-app.
 enum KeychainService {
-    private static let service = "com.gayberi.wizremote.vacuum-token"
+    static let vacuumService = "com.gayberi.wizremote.vacuum-token"
+    static let scaleService = "com.gayberi.wizremote.scale-beaconkey"
 
-    static func saveToken(_ token: String, for ip: String) {
+    static func saveToken(_ token: String, for account: String, service: String = vacuumService) {
         guard let data = token.data(using: .utf8) else { return }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: ip
+            kSecAttrAccount as String: account
         ]
         SecItemDelete(query as CFDictionary)
 
@@ -23,11 +24,11 @@ enum KeychainService {
         SecItemAdd(attributes as CFDictionary, nil)
     }
 
-    static func loadToken(for ip: String) -> String? {
+    static func loadToken(for account: String, service: String = vacuumService) -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: ip,
+            kSecAttrAccount as String: account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
@@ -37,11 +38,11 @@ enum KeychainService {
         return String(data: data, encoding: .utf8)
     }
 
-    static func deleteToken(for ip: String) {
+    static func deleteToken(for account: String, service: String = vacuumService) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: ip
+            kSecAttrAccount as String: account
         ]
         SecItemDelete(query as CFDictionary)
     }

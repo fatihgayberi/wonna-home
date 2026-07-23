@@ -580,6 +580,130 @@ struct VacuumRow: View {
     }
 }
 
+struct ScaleRow: View {
+    let scale: ScaleDevice
+    let onDelete: () -> Void
+
+    private var lastUpdateText: String {
+        guard let date = scale.lastUpdate else { return "Henüz ölçüm yok" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        return formatter.localizedString(for: date, relativeTo: Date())
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(scale.name)
+                        .font(.custom("Avenir-Heavy", size: 15))
+                        .foregroundColor(.white)
+                    Text("\(scale.mac) · \(lastUpdateText)")
+                        .font(.custom("Avenir", size: 12))
+                        .foregroundColor(.white.opacity(0.6))
+                }
+                Spacer()
+                Circle()
+                    .fill(scale.isOnline ? Color.green : Color.gray)
+                    .frame(width: 10, height: 10)
+            }
+
+            HStack(spacing: 16) {
+                VStack(spacing: 2) {
+                    Text(scale.weightKg.map { String(format: "%.1f", $0) } ?? "—")
+                        .font(.custom("Avenir-Heavy", size: 24))
+                        .foregroundColor(.white)
+                    Text("kg")
+                        .font(.custom("Avenir", size: 11))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                .frame(maxWidth: .infinity)
+
+                VStack(spacing: 2) {
+                    Text(scale.heartRateBpm.map { "\($0)" } ?? "—")
+                        .font(.custom("Avenir-Heavy", size: 24))
+                        .foregroundColor(.white)
+                    Text("bpm")
+                        .font(.custom("Avenir", size: 11))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                .frame(maxWidth: .infinity)
+
+                VStack(spacing: 2) {
+                    Text(scale.impedanceOhm.map { String(format: "%.0f", $0) } ?? "—")
+                        .font(.custom("Avenir-Heavy", size: 24))
+                        .foregroundColor(.white)
+                    Text("Ω")
+                        .font(.custom("Avenir", size: 11))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.vertical, 6)
+            .background(Color.white.opacity(0.05))
+            .cornerRadius(10)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color.white.opacity(0.08))
+        .cornerRadius(14)
+        .contextMenu {
+            Button("Sil", role: .destructive, action: onDelete)
+        }
+    }
+}
+
+struct ScaleAddForm: View {
+    let onSubmit: (String, String, String) -> Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String = ""
+    @State private var mac: String = ""
+    @State private var beaconKey: String = ""
+    @State private var errorMessage: String = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Tartı Ekle")
+                .font(.custom("Avenir-Heavy", size: 18))
+
+            Text("MAC ve beacon key, Xiaomi Cloud Tokens Extractor aracının çıktısındaki \"BLE KEY\" satırından alınır — bkz. VACUUM_SETUP.md.")
+                .font(.custom("Avenir", size: 11))
+                .foregroundColor(.secondary)
+
+            TextField("İsim (ör. Tartı)", text: $name)
+                .textFieldStyle(.roundedBorder)
+
+            TextField("MAC adresi (ör. F8:83:06:4C:D8:87)", text: $mac)
+                .textFieldStyle(.roundedBorder)
+
+            SecureField("Beacon Key (32 haneli hex)", text: $beaconKey)
+                .textFieldStyle(.roundedBorder)
+
+            if !errorMessage.isEmpty {
+                Text(errorMessage)
+                    .font(.custom("Avenir", size: 12))
+                    .foregroundColor(.red)
+            }
+
+            HStack {
+                Spacer()
+                Button("İptal") { dismiss() }
+                Button("Ekle") {
+                    if onSubmit(mac, beaconKey, name) {
+                        dismiss()
+                    } else {
+                        errorMessage = "MAC (AA:BB:CC:DD:EE:FF) ya da beacon key (32 haneli hex) geçersiz."
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 340)
+    }
+}
+
 struct VacuumAddForm: View {
     let isConnecting: Bool
     let statusMessage: String
@@ -648,11 +772,13 @@ struct VacuumAddForm: View {
 enum AppTab: CaseIterable {
     case light
     case vacuum
+    case scale
 
     var title: String {
         switch self {
         case .light: return "Light"
         case .vacuum: return "Vacuum"
+        case .scale: return "Scale"
         }
     }
 }
@@ -773,9 +899,11 @@ struct ContentView: View {
     @StateObject private var soundPlayer = SoundPlayer()
     @StateObject private var vacuumService = VacuumService()
     @StateObject private var gameControllerService = GameControllerService()
+    @StateObject private var scaleService = ScaleService()
     @State private var editorMode: QuickActionEditorMode?
     @State private var selectedTab: AppTab = .light
     @State private var showingAddVacuum = false
+    @State private var showingAddScale = false
     @State private var driveFileIDInput = ""
     @State private var isSyncingBulbs = false
     @State private var bulbSyncStatus = ""
@@ -1106,7 +1234,7 @@ struct ContentView: View {
                     }
                 }
                 .padding(.top, 18)
-                } else {
+                } else if selectedTab == .vacuum {
                     HStack {
                         Text("Süpürgeler")
                             .font(.custom("Avenir-Heavy", size: 14))
@@ -1166,6 +1294,45 @@ struct ContentView: View {
                             .padding(.top, 10)
                         }
                     }
+                } else {
+                    HStack {
+                        Text("Tartılar")
+                            .font(.custom("Avenir-Heavy", size: 14))
+                            .foregroundColor(.white.opacity(0.8))
+                        Spacer()
+                        Button(action: { showingAddScale = true }) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 18))
+                                .foregroundColor(.white)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                    .padding(.top, 4)
+
+                    if scaleService.scales.isEmpty {
+                        Spacer()
+                        Text("Henüz tartı yok. + ile ekle.")
+                            .font(.custom("Avenir", size: 15))
+                            .foregroundColor(.white.opacity(0.7))
+                        Spacer()
+                    } else {
+                        ScrollView {
+                            VStack(spacing: 14) {
+                                VStack(spacing: 10) {
+                                    ForEach(scaleService.scales) { scale in
+                                        ScaleRow(scale: scale, onDelete: { scaleService.removeScale(mac: scale.mac) })
+                                    }
+                                }
+
+                                if !scaleService.statusMessage.isEmpty {
+                                    Text(scaleService.statusMessage)
+                                        .font(.custom("Avenir", size: 12))
+                                        .foregroundColor(.white.opacity(0.7))
+                                }
+                            }
+                            .padding(.top, 10)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 30)
@@ -1179,6 +1346,11 @@ struct ContentView: View {
         .sheet(isPresented: $showingAddVacuum) {
             VacuumAddForm(isConnecting: vacuumService.isConnecting, statusMessage: vacuumService.statusMessage) { ip, token, name in
                 vacuumService.addOrTestVacuum(ip: ip, token: token, name: name)
+            }
+        }
+        .sheet(isPresented: $showingAddScale) {
+            ScaleAddForm { mac, beaconKey, name in
+                scaleService.addScale(mac: mac, beaconKey: beaconKey, name: name)
             }
         }
         .sheet(isPresented: $showingSettings) {

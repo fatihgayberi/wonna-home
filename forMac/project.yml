@@ -4,6 +4,10 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+packages:
+  CryptoSwift:
+    url: https://github.com/krzyzanowskim/CryptoSwift.git
+    from: 1.8.0
 targets:
   WonnaHome:
     type: application
@@ -11,6 +15,8 @@ targets:
     deploymentTarget: "14.0"
     sources:
       - path: WonnaHome
+    dependencies:
+      - package: CryptoSwift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gayberi.wizremote
@@ -30,4 +36,5 @@ targets:
         CFBundleDisplayName: Wonna Home
         NSHighResolutionCapable: true
         NSLocalNetworkUsageDescription: "Wonna Home needs local network access to find and control your smart bulbs."
+        NSBluetoothAlwaysUsageDescription: "Wonna Home needs Bluetooth access to read your smart scale's measurements."
         NSPrincipalClass: NSApplication
