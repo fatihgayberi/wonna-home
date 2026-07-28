@@ -31,24 +31,6 @@
 	</dict>
 	<key>files2</key>
 	<dict>
-		<key>MacOS/WonnaHome.debug.dylib</key>
-		<dict>
-			<key>cdhash</key>
-			<data>
-			LVZStoRX3RLB+icDlZ6JPm3jj5U=
-			</data>
-			<key>requirement</key>
-			<string>cdhash H"2d5652b68457dd12c1fa2703959e893e6de38f95"</string>
-		</dict>
-		<key>MacOS/__preview.dylib</key>
-		<dict>
-			<key>cdhash</key>
-			<data>
-			FIdtHYaXQnxdWhG8ylQ3iKRySu8=
-			</data>
-			<key>requirement</key>
-			<string>cdhash H"14876d1d8697427c5d5a11bcca543788a4724aef"</string>
-		</dict>
 		<key>Resources/AppIcon.icns</key>
 		<dict>
 			<key>hash2</key>

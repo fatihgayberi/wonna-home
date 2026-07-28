@@ -276,6 +276,7 @@ struct QuickActionEditor: View {
     @State private var includedIPs: Set<String>
     @State private var perBulbOn: [String: Bool]
     @State private var perBulbColor: [String: Color]
+    @State private var perBulbBrightness: [String: Double]
 
     init(bulbs: [Bulb], existing: QuickAction? = nil, onSave: @escaping (QuickAction) -> Void) {
         self.bulbs = bulbs
@@ -285,15 +286,18 @@ struct QuickActionEditor: View {
         var ips = Set<String>()
         var onStates: [String: Bool] = [:]
         var colors: [String: Color] = [:]
+        var brightnesses: [String: Double] = [:]
         for setting in existing?.settings ?? [] {
             ips.insert(setting.ip)
             onStates[setting.ip] = setting.turnsOn
             colors[setting.ip] = Color(red: Double(setting.red) / 255, green: Double(setting.green) / 255, blue: Double(setting.blue) / 255)
+            brightnesses[setting.ip] = Double(setting.brightness)
         }
         _name = State(initialValue: existing?.name ?? "")
         _includedIPs = State(initialValue: ips)
         _perBulbOn = State(initialValue: onStates)
         _perBulbColor = State(initialValue: colors)
+        _perBulbBrightness = State(initialValue: brightnesses)
     }
 
     private func includedBinding(_ bulb: Bulb) -> Binding<Bool> {
@@ -304,6 +308,7 @@ struct QuickActionEditor: View {
                     includedIPs.insert(bulb.ip)
                     if perBulbOn[bulb.ip] == nil { perBulbOn[bulb.ip] = true }
                     if perBulbColor[bulb.ip] == nil { perBulbColor[bulb.ip] = bulb.color }
+                    if perBulbBrightness[bulb.ip] == nil { perBulbBrightness[bulb.ip] = Double(bulb.brightness) }
                 } else {
                     includedIPs.remove(bulb.ip)
                 }
@@ -322,6 +327,13 @@ struct QuickActionEditor: View {
         Binding(
             get: { perBulbColor[bulb.ip] ?? .white },
             set: { perBulbColor[bulb.ip] = $0 }
+        )
+    }
+
+    private func brightnessBinding(_ bulb: Bulb) -> Binding<Double> {
+        Binding(
+            get: { perBulbBrightness[bulb.ip] ?? 100 },
+            set: { perBulbBrightness[bulb.ip] = $0 }
         )
     }
 
@@ -369,6 +381,22 @@ struct QuickActionEditor: View {
                                             Spacer()
                                         }
                                         .padding(.leading, 18)
+
+                                        if perBulbOn[bulb.ip] ?? true {
+                                            HStack(spacing: 8) {
+                                                Image(systemName: "sun.max.fill")
+                                                    .font(.system(size: 11))
+                                                    .foregroundColor(.secondary)
+
+                                                Slider(value: brightnessBinding(bulb), in: 1...100, step: 1)
+
+                                                Text("\(Int(perBulbBrightness[bulb.ip] ?? 100))%")
+                                                    .font(.system(size: 11, design: .monospaced))
+                                                    .foregroundColor(.secondary)
+                                                    .frame(width: 34, alignment: .trailing)
+                                            }
+                                            .padding(.leading, 18)
+                                        }
                                     }
                                 }
                             }
@@ -394,7 +422,8 @@ struct QuickActionEditor: View {
                             turnsOn: turnsOn,
                             red: Int((r * 255).rounded()),
                             green: Int((g * 255).rounded()),
-                            blue: Int((b * 255).rounded())
+                            blue: Int((b * 255).rounded()),
+                            brightness: Int(perBulbBrightness[ip] ?? 100)
                         )
                     }
                     let action = QuickAction(

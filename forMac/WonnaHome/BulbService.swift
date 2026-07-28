@@ -35,6 +35,30 @@ struct BulbSetting: Codable, Equatable {
     var red: Int
     var green: Int
     var blue: Int
+    var brightness: Int = 100
+
+    init(ip: String, kind: BulbKind = .wiz, turnsOn: Bool, red: Int, green: Int, blue: Int, brightness: Int = 100) {
+        self.ip = ip
+        self.kind = kind
+        self.turnsOn = turnsOn
+        self.red = red
+        self.green = green
+        self.blue = blue
+        self.brightness = brightness
+    }
+
+    // Custom decode so QuickActions saved before brightness support (no "brightness"
+    // key in the persisted JSON) still load instead of failing to decode.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        ip = try container.decode(String.self, forKey: .ip)
+        kind = try container.decodeIfPresent(BulbKind.self, forKey: .kind) ?? .wiz
+        turnsOn = try container.decode(Bool.self, forKey: .turnsOn)
+        red = try container.decode(Int.self, forKey: .red)
+        green = try container.decode(Int.self, forKey: .green)
+        blue = try container.decode(Int.self, forKey: .blue)
+        brightness = try container.decodeIfPresent(Int.self, forKey: .brightness) ?? 100
+    }
 }
 
 struct QuickAction: Identifiable, Codable, Equatable {
@@ -99,7 +123,7 @@ class BulbService: ObservableObject {
     func runQuickAction(_ action: QuickAction) {
         for setting in action.settings {
             if setting.turnsOn {
-                setColor(ip: setting.ip, kind: setting.kind, red: setting.red, green: setting.green, blue: setting.blue)
+                setColor(ip: setting.ip, kind: setting.kind, red: setting.red, green: setting.green, blue: setting.blue, brightness: setting.brightness)
             } else {
                 lightOff(ip: setting.ip, kind: setting.kind)
             }
@@ -251,20 +275,24 @@ class BulbService: ObservableObject {
         }
     }
 
-    // Set Color
-    func setColor(ip: String, kind: BulbKind, red: Int, green: Int, blue: Int) {
+    // Set Color. Pass `brightness` to also apply a specific dimming level (e.g. from a
+    // Quick Action) instead of falling back to the bulb's own last-saved brightness.
+    func setColor(ip: String, kind: BulbKind, red: Int, green: Int, blue: Int, brightness: Int? = nil) {
         commandQueue.async {
+            let dimming = brightness ?? self.savedBrightness(for: ip)
             switch kind {
             case .wiz:
-                let brightness = self.savedBrightness(for: ip)
-                WizService.setColor(ip: ip, red: red, green: green, blue: blue, dimming: brightness)
+                WizService.setColor(ip: ip, red: red, green: green, blue: blue, dimming: dimming)
             case .yeelight:
                 YeelightService.powerOn(ip: ip)
                 YeelightService.setRGB(ip: ip, red: red, green: green, blue: blue)
-                YeelightService.setBrightness(ip: ip, percent: self.savedBrightness(for: ip))
+                YeelightService.setBrightness(ip: ip, percent: dimming)
             }
             self.saveColorComponents(red: red, green: green, blue: blue, for: ip)
-            self.setBulbState(ip: ip, isOn: true, color: Color(red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255))
+            if brightness != nil {
+                self.saveBrightness(dimming, for: ip)
+            }
+            self.setBulbState(ip: ip, isOn: true, color: Color(red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255), brightness: brightness != nil ? dimming : nil)
             DispatchQueue.main.async {
                 self.statusMessage = "Color updated 🎨"
             }
