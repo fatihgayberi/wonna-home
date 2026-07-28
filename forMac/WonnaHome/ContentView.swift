@@ -706,6 +706,37 @@ struct WeightTrendChart: View {
     private let lineColor = Color(red: 0.40, green: 0.78, blue: 0.98)
 
     @State private var hovered: ScaleMeasurement?
+    // Trackpad pinch narrows/widens the visible kg span (sensitivity); scroll wheel pans it up/down.
+    @State private var yZoomScale: CGFloat = 1.0
+    @State private var zoomGestureBase: CGFloat = 1.0
+    @State private var yPanOffset: Double = 0
+
+    private let minZoom: CGFloat = 0.12
+    private let maxZoom: CGFloat = 2.5
+
+    private var dataRange: (min: Double, max: Double)? {
+        guard !measurements.isEmpty else { return nil }
+        let values = measurements.map(\.weightKg)
+        return (values.min()!, values.max()!)
+    }
+
+    private var baseCenter: Double {
+        guard let range = dataRange else { return 0 }
+        return (range.min + range.max) / 2
+    }
+
+    // Half the default auto-scaled span, with headroom for point markers.
+    private var baseHalfSpan: Double {
+        guard let range = dataRange else { return 1 }
+        return max((range.max - range.min) / 2, 0.3) * 1.4
+    }
+
+    private var yDomain: ClosedRange<Double> {
+        guard dataRange != nil else { return 0...1 }
+        let halfSpan = baseHalfSpan * Double(yZoomScale)
+        let center = baseCenter + yPanOffset
+        return (center - halfSpan)...(center + halfSpan)
+    }
 
     var body: some View {
         Chart(measurements) { entry in
@@ -746,6 +777,7 @@ struct WeightTrendChart: View {
                     }
             }
         }
+        .chartYScale(domain: yDomain)
         .chartYAxis {
             AxisMarks(position: .trailing) { _ in
                 AxisGridLine().foregroundStyle(Color.white.opacity(0.08))
@@ -759,19 +791,53 @@ struct WeightTrendChart: View {
         }
         .chartOverlay { proxy in
             GeometryReader { geometry in
-                Rectangle()
-                    .fill(Color.clear)
-                    .contentShape(Rectangle())
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active(let location):
-                            hovered = nearestMeasurement(atX: location.x, proxy: proxy, geometry: geometry)
-                        case .ended:
-                            hovered = nil
+                ZStack {
+                    ScrollWheelCatcher { deltaY in pan(by: deltaY) }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    Rectangle()
+                        .fill(Color.clear)
+                        .contentShape(Rectangle())
+                        .onContinuousHover { phase in
+                            switch phase {
+                            case .active(let location):
+                                hovered = nearestMeasurement(atX: location.x, proxy: proxy, geometry: geometry)
+                            case .ended:
+                                hovered = nil
+                            }
                         }
-                    }
+                        .simultaneousGesture(
+                            MagnificationGesture()
+                                .onChanged { value in
+                                    yZoomScale = clampZoom(zoomGestureBase / value)
+                                }
+                                .onEnded { _ in
+                                    zoomGestureBase = yZoomScale
+                                }
+                        )
+                        .simultaneousGesture(
+                            TapGesture(count: 2).onEnded {
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    yZoomScale = 1.0
+                                    zoomGestureBase = 1.0
+                                    yPanOffset = 0
+                                }
+                            }
+                        )
+                }
             }
         }
+    }
+
+    private func clampZoom(_ value: CGFloat) -> CGFloat {
+        min(max(value, minZoom), maxZoom)
+    }
+
+    private func pan(by deltaY: CGFloat) {
+        let sensitivity = baseHalfSpan * Double(yZoomScale) * 0.02
+        yPanOffset += Double(deltaY) * sensitivity
+        let maxOffset = baseHalfSpan * 3
+        yPanOffset = min(max(yPanOffset, -maxOffset), maxOffset)
     }
 
     private func nearestMeasurement(atX x: CGFloat, proxy: ChartProxy, geometry: GeometryProxy) -> ScaleMeasurement? {
@@ -807,6 +873,30 @@ struct WeightTrendChart: View {
         .background(Color.black.opacity(0.85))
         .cornerRadius(8)
         .fixedSize()
+    }
+}
+
+// Bridges raw trackpad/mouse scroll-wheel events into SwiftUI, since Charts has no
+// native scroll hook. Only vertical delta is used, to pan WeightTrendChart's Y range.
+private struct ScrollWheelCatcher: NSViewRepresentable {
+    let onScroll: (CGFloat) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = CatchingView()
+        view.onScroll = onScroll
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        (nsView as? CatchingView)?.onScroll = onScroll
+    }
+
+    final class CatchingView: NSView {
+        var onScroll: ((CGFloat) -> Void)?
+
+        override func scrollWheel(with event: NSEvent) {
+            onScroll?(event.scrollingDeltaY)
+        }
     }
 }
 
