@@ -33,6 +33,9 @@ forMac/                   macOS uygulaması (Wonna Home)
     KeychainService.swift Süpürge token'ının Keychain'de saklanması
     DriveSyncService.swift Google Drive üzerinden opsiyonel ayar senkronu — model
                             + indirme (bkz. "Cihazlar Arası Senkron" bölümü)
+    MusicSyncService.swift ScreenCaptureKit ile sistem sesi yakalama + bas/vuruş
+                            analizine göre Wiz ampullerini süren müzik senkronu
+                            (bkz. "Müzik Senkronu" bölümü) — sadece macOS
   build/                  Derlenmiş .app çıktısı
 
 forIphone/                iOS uygulaması (Wonna Home)
@@ -113,6 +116,14 @@ Açıldıktan sonra kontrol, `YeelightService.swift` içinde ham POSIX soketleri
 ```
 
 Native soket yaklaşımı (daha önce denenen `nc` tabanlı yönteme kıyasla), çalıştığı doğrulanmış native bir macOS Yeelight kontrolcüsü olan [xs0521/EasyYeelight](https://github.com/xs0521/EasyYeelight)'ın incelenmesine dayanıyor — yukarıdaki tam protokolü/metod isimlerini doğruladı ve Yeelight ampullerini bulmanın doğru yolunun IP taraması değil, gerçek bir keşif protokolü (SSDP) olduğunu netleştirdi.
+
+### Müzik Senkronu — Wiz, sadece macOS
+
+Light sekmesindeki **🎵 Müzik Senkronu** kartı, Wiz ampulleri Mac'in kendi çaldığı sese (mikrofon değil, sistem çıkışı) göre renk/parlaklık olarak sürüyor — `MusicSyncService.swift`. Sistem sesini yakalamak için **ScreenCaptureKit**'in ses-özel akışı kullanılıyor (`SCStreamConfiguration.capturesAudio`), bu yüzden BlackHole/Loopback gibi sanal bir ses sürücüsü kurmaya gerek yok; ilk çalıştırmada macOS **Ekran ve Sistem Sesi Kaydı** izni ister.
+
+Analiz bilerek **bas'a özel değil, geniş bant** — hedef, sadece müzik ritmi değil oyun sesleri de (silah sesi, patlama, ayak sesi gibi geniş spektrumlu, ani sesler) olduğundan tek bir frekans bandına odaklanmak yanlış olurdu. Parlaklık, genel ses seviyesi (RMS) üzerinde **hızlı-atak/hızlı-sönüş bir zarf takibiyle (`punchEnvelope`)** sürülüyor: herhangi bir ses aniden yükseldiğinde parlaklık anında tam güce sıçrıyor, hiçbir şey olmazsa birkaç yüz milisaniye içinde tekrar karanlığa düşüyor — sürekli/yumuşatılmış bir seviye göstergesi değil, sönen bir flaş. Bu, kısa süreli bir "sesin ne kadar yüksek olduğu" tavanına (`recentPeak`, birkaç saniyelik bir zaman sabitiyle uyarlanıyor) göre normalize ediliyor, böylece sessiz diyalog da yüksek sesli bir çatışma da kullanılabilir bir aralığa düşüyor; gerçek sessizlikte (`silenceFloor` altı) parlaklık doğrudan sıfıra sabitleniyor. Renk tonu (hue), aynı türden ani bir sıçrama (bas olsun olmasın) her yakalandığında ileri sarıyor. Wiz'e gönderim `WizService.setColorFast()` üzerinden — `ack` beklemeyen (sadece `sendto`, `recv` yok) bir varyant, çünkü diğer komutlarda kullanılan `recv`'li `send()` her karede beklemeye girip gerçek zamanlı döngüyü tıkardı. Ampul başına gönderim ~20 Hz'e (50ms) sınırlanıyor, çünkü Wiz'in gömülü çipi bunun çok üstünde bir hızda güvenilir kalmıyor.
+
+Sadece Wiz destekleniyor — Yeelight'ın her komut için ayrı TCP bağlantısı açıp kapatması (`smooth` geçiş süresiyle birlikte) saniyede ~12 güncellemelik bu döngüye uygun değil.
 
 ### Manuel IP ile ekleme (sadece iOS)
 

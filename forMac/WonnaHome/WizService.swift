@@ -42,6 +42,38 @@ enum WizService {
         return String(decoding: buffer[0..<n], as: UTF8.self)
     }
 
+    // Fire-and-forget variant for high-frequency callers (currently just MusicSyncService)
+    // that push a new color ~10x/sec — waiting on send()'s recv() for every frame would
+    // serialize each update behind the bulb's response (or its timeout, if a frame is
+    // dropped), which is fine for occasional commands but stalls a real-time loop.
+    private static func sendNoWait(_ payload: String, to ip: String) {
+        let sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard sock >= 0 else { return }
+        defer { close(sock) }
+
+        var addr = sockaddr_in()
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        inet_pton(AF_INET, ip, &addr.sin_addr)
+
+        let bytes = [UInt8](payload.utf8)
+        withUnsafePointer(to: &addr) { addrPtr in
+            addrPtr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                bytes.withUnsafeBufferPointer { bufPtr in
+                    _ = sendto(sock, bufPtr.baseAddress, bufPtr.count, 0, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
+        }
+    }
+
+    // Same channel-routing rule as setColor(), see the comment there — but no
+    // recv() wait, for MusicSyncService's per-frame updates.
+    static func setColorFast(ip: String, red: Int, green: Int, blue: Int, dimming: Int) {
+        let isNearWhite = max(red, green, blue) - min(red, green, blue) <= 20 && max(red, green, blue) >= 200
+        let ch: (r: Int, g: Int, b: Int, c: Int, w: Int) = isNearWhite ? (0, 0, 0, 255, 255) : (red, green, blue, 0, 0)
+        sendNoWait(#"{"id":1,"method":"setPilot","params":{"r":\#(ch.r),"g":\#(ch.g),"b":\#(ch.b),"c":\#(ch.c),"w":\#(ch.w),"dimming":\#(dimming)}}"#, to: ip)
+    }
+
     // Used both for the subnet scan probe and the periodic per-IP state refresh —
     // callers string-match "\"result\"" / "\"state\":true" on the raw response.
     static func getPilot(ip: String, timeout: TimeInterval = 1.0) -> String {

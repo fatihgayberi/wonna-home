@@ -1045,6 +1045,81 @@ struct VacuumAddForm: View {
     }
 }
 
+// Lets the user pick which Wiz bulbs react to system audio and start/stop the
+// capture (see MusicSyncService.swift) — Wiz-only for now, since Yeelight's
+// per-command TCP connect/close doesn't suit ~10 updates/sec.
+struct MusicSyncCard: View {
+    let wizBulbs: [Bulb]
+    @ObservedObject var service: MusicSyncService
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("🎵 Müzik Senkronu")
+                    .font(.custom("Avenir-Heavy", size: 14))
+                    .foregroundColor(.white.opacity(0.8))
+                Spacer()
+                Button(action: { service.isRunning ? service.stop() : service.start() }) {
+                    Text(service.isRunning ? "Durdur" : "Başlat")
+                        .font(.custom("Avenir-Heavy", size: 12))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(service.isRunning ? Color.red : Color.green)
+                        .foregroundColor(.white)
+                        .cornerRadius(14)
+                }
+                .buttonStyle(PlainButtonStyle())
+                .disabled(wizBulbs.isEmpty)
+            }
+
+            if wizBulbs.isEmpty {
+                Text("Müzik senkronu sadece Wiz ampullerde çalışıyor — henüz Wiz ampulü yok.")
+                    .font(.custom("Avenir", size: 11))
+                    .foregroundColor(.white.opacity(0.5))
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(wizBulbs) { bulb in
+                            let isSelected = service.selectedIPs.contains(bulb.ip)
+                            Button(action: { service.toggleSelection(ip: bulb.ip) }) {
+                                Text(bulb.name.isEmpty ? bulb.ip : bulb.name)
+                                    .font(.custom("Avenir-Heavy", size: 11))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(isSelected ? Color.white.opacity(0.9) : Color.white.opacity(0.1))
+                                    .foregroundColor(isSelected ? .black : .white)
+                                    .cornerRadius(12)
+                            }
+                            .buttonStyle(PlainButtonStyle())
+                        }
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 11))
+                        .foregroundColor(.white.opacity(0.5))
+                    Slider(value: $service.sensitivity, in: 0.3...3.0, step: 0.1)
+                    Text(String(format: "%.1fx", service.sensitivity))
+                        .font(.custom("Avenir", size: 11))
+                        .foregroundColor(.white.opacity(0.6))
+                        .frame(width: 34, alignment: .trailing)
+                }
+            }
+
+            if !service.statusMessage.isEmpty {
+                Text(service.statusMessage)
+                    .font(.custom("Avenir", size: 11))
+                    .foregroundColor(.white.opacity(0.6))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color.white.opacity(0.08))
+        .cornerRadius(14)
+    }
+}
+
 enum AppTab: CaseIterable {
     case light
     case vacuum
@@ -1176,6 +1251,7 @@ struct ContentView: View {
     @StateObject private var vacuumService = VacuumService()
     @StateObject private var gameControllerService = GameControllerService()
     @StateObject private var scaleService = ScaleService()
+    @StateObject private var musicSyncService = MusicSyncService()
     @State private var editorMode: QuickActionEditorMode?
     @State private var selectedTab: AppTab = .light
     @State private var showingAddVacuum = false
@@ -1475,6 +1551,9 @@ struct ContentView: View {
                     }
                     .padding(.top, 12)
                 }
+
+                MusicSyncCard(wizBulbs: viewModel.bulbs.filter { $0.kind == .wiz }, service: musicSyncService)
+                    .padding(.top, 14)
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {

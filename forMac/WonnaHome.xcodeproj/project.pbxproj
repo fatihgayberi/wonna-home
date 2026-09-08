@@ -14,6 +14,7 @@
 		76D747405FBEB6D83C591158 /* ScaleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EDEF2EF0AE0FD8B51BAC534 /* ScaleService.swift */; };
 		7E30B03244F24E9D824CA2E7 /* WonnaHomeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D55F41216690BB4F5E525E0 /* WonnaHomeApp.swift */; };
 		83FC5889A911B0E89CE0DD04 /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB5F38A93B68BD631F85D6EA /* KeychainService.swift */; };
+		873FD5A08D939D8FFC9DD6FC /* MusicSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CC90919FC6F938D02EF7FDC /* MusicSyncService.swift */; };
 		953230A0A2961BCE8BEAE044 /* CryptoSwift in Frameworks */ = {isa = PBXBuildFile; productRef = E3A9D789FA82618105325160 /* CryptoSwift */; };
 		B0FBF4B4A46592476F0DD3D8 /* off.wav in Resources */ = {isa = PBXBuildFile; fileRef = 066927F3363504D019D61AA6 /* off.wav */; };
 		C13AD4A2EDC6F8928B57F8C5 /* BulbService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F438A186B410C8028A174C9 /* BulbService.swift */; };
@@ -26,6 +27,7 @@
 
 /* Begin PBXFileReference section */
 		066927F3363504D019D61AA6 /* off.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = off.wav; sourceTree = "<group>"; };
+		0CC90919FC6F938D02EF7FDC /* MusicSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicSyncService.swift; sourceTree = "<group>"; };
 		35908C9353B7825A54E18F4F /* YeelightService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YeelightService.swift; sourceTree = "<group>"; };
 		3F438A186B410C8028A174C9 /* BulbService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulbService.swift; sourceTree = "<group>"; };
 		4BC5C1FA6EAA58B2989E3FF0 /* VacuumService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VacuumService.swift; sourceTree = "<group>"; };
@@ -64,6 +66,7 @@
 				5A275DBEAB82C3899A3E6DBF /* GameControllerService.swift */,
 				BB5F38A93B68BD631F85D6EA /* KeychainService.swift */,
 				BDA8A19ECEC781F3C2D75A9C /* MiioService.swift */,
+				0CC90919FC6F938D02EF7FDC /* MusicSyncService.swift */,
 				066927F3363504D019D61AA6 /* off.wav */,
 				B4D1E5F78E8B4713D860BC64 /* on.wav */,
 				5EDEF2EF0AE0FD8B51BAC534 /* ScaleService.swift */,
@@ -174,6 +177,7 @@
 				017E51E862BEBB2165553EFA /* GameControllerService.swift in Sources */,
 				83FC5889A911B0E89CE0DD04 /* KeychainService.swift in Sources */,
 				1702C166C03F28C7EA6D6C57 /* MiioService.swift in Sources */,
+				873FD5A08D939D8FFC9DD6FC /* MusicSyncService.swift in Sources */,
 				76D747405FBEB6D83C591158 /* ScaleService.swift in Sources */,
 				F5F44DFA9631313249D7CDF7 /* VacuumService.swift in Sources */,
 				F6A8F42BF7E54519AAB486F2 /* WizService.swift in Sources */,
@@ -253,8 +257,9 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 46VU69NLTA;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -278,8 +283,9 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 46VU69NLTA;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = NO;
